@@ -14,17 +14,38 @@ Aplikasi pemantauan aktivitas DNS per perangkat di jaringan WiFi rumah secara lo
 - **Notifikasi Pop-up Merah di Dashboard & Lonceng Alert:**
   - Pop-up langsung saat kategori terlarang diakses, penggabungan akses berulang 10 menit, opsi suara & tab browser berkedip, serta status belum dibaca persisten.
 - **Alert & Bot Telegram Interaktif:**
-  - Notifikasi ke admin dengan pembatasan frekuensi (dedup 10 menit per perangkat/kategori) dan tombol cepat **Lihat detail** & **Tandai aman** (langsung masuk whitelist).
-  - Perintah bot: `/status`, `/perangkat`, `/hariini`, `/cari <domain>` (khusus Chat ID admin yang terdaftar).
+  - Notifikasi ke admin dengan pembatasan frekuensi (dedup 10 menit per perangkat/kategori) dan tombol cepat **Lihat detail**, **Tandai aman** (langsung masuk whitelist), & **Menu**.
+  - Menu tombol inline interaktif (`/menu`) untuk navigasi 1 klik (`Status`, `Perangkat`, `Hari Ini`, `Alert`, `Cari Domain`) serta perintah `/status`, `/perangkat`, `/hariini`, `/alert`, `/cari <domain>` (khusus Chat ID admin yang terdaftar).
 - **Laporan & Retensi Otomatis:** Ringkasan per perangkat, ekspor CSV, dan pembersihan otomatis data lebih lama dari 30 hari (dapat diatur).
+
+---
+
+## Cara Kerja & Arsitektur (Dengan Hardware Tambahan)
+
+![Cara Kerja WiFi Monitor Rumah dengan Router OpenWrt dan Raspberry Pi](docs/images/arsitektur-hardware.jpg)
+
+1. **Modem ISP (`ZTE F660`) → Router Kedua (`OpenWrt`):** Terhubung lewat kabel LAN ke port WAN router OpenWrt. Router OpenWrt menjadi WiFi utama dan membagikan konfigurasi DHCP dengan alamat DNS diarahkan ke server pemantau.
+2. **Trafik Internet vs Query DNS:** Trafik internet utama (YouTube, streaming, game, unduhan) tetap mengalir **langsung** lewat Router OpenWrt sehingga kecepatan internet rumah tidak terbebani. Hanya **query DNS (port 53)** yang mampir ke **Raspberry Pi / Laptop Server**.
+3. **Di dalam Server (24 Jam):** **AdGuard Home** menjawab query DNS dan mencatat log, lalu **Backend Rust + SQLite** mengambil log setiap beberapa detik, mencocokkan IP/MAC perangkat, mengklasifikasikan domain, dan mendeteksi pelanggaran.
+4. **Pemantauan Admin:** Hasilnya langsung tampil secara real-time di **Dashboard Web (`:8090`)** (feed live, grafik, pop-up merah) dan dikirim ke **Bot Telegram Admin** lengkap dengan tombol menu interaktif (`/menu`).
+
+---
+
+## Panduan Setup Lengkap (`docs/`)
+
+| Panduan | Keterangan |
+|---|---|
+| [docs/setup-raspberry-pi.md](docs/setup-raspberry-pi.md) | Instalasi server hemat listrik 24 jam di **Raspberry Pi** (OS 64-bit, Docker, IP statis, swap 2 GB, optimasi microSD) |
+| [docs/setup-router-opsi-c.md](docs/setup-router-opsi-c.md) | Setup **Router Kedua OpenWrt** di belakang ZTE F660, DHCP DNS Option 6, redirect DNS port 53, dan blokir DoT/DoH |
+| [docs/setup-telegram-bot.md](docs/setup-telegram-bot.md) | Cara buat **Bot Telegram** di `@BotFather`, ambil Chat ID admin, tes notifikasi, dan pakai menu tombol `/menu` |
 
 ---
 
 ## Prasyarat
 
-- Laptop/server Linux (Ubuntu 24.04) yang menyala 24 jam di jaringan rumah.
+- Server Linux 24 jam di jaringan rumah: **Laptop Linux** (Ubuntu 24.04) **atau** **Raspberry Pi** (Pi 3B+/4/5 dengan Raspberry Pi OS Lite 64-bit, lihat [docs/setup-raspberry-pi.md](docs/setup-raspberry-pi.md)).
 - Docker & Docker Compose v2 terpasang.
-- Router kedua ber-OpenWrt di belakang modem ZTE F660 (lihat [docs/setup-router-opsi-c.md](docs/setup-router-opsi-c.md)).
+- Router kedua ber-OpenWrt di belakang modem ZTE F660 (lihat [docs/setup-router-opsi-c.md](docs/setup-router-opsi-c.md)), atau router dengan pengaturan DNS DHCP yang bisa diubah.
 
 ---
 
@@ -42,7 +63,7 @@ Isi minimal:
 - `ADMIN_PASSWORD` (password login dashboard)
 - `JWT_SECRET` (buat dengan `openssl rand -hex 32`)
 - `ADGUARD_USERNAME` & `ADGUARD_PASSWORD` (sama dengan akun AdGuard Home yang akan Anda buat pada langkah wizard)
-- `TELEGRAM_BOT_TOKEN` & `TELEGRAM_ADMIN_CHAT_IDS` (jika memakai notifikasi Telegram)
+- `TELEGRAM_BOT_TOKEN` & `TELEGRAM_ADMIN_CHAT_IDS` (jika memakai notifikasi & menu Bot Telegram — lihat [docs/setup-telegram-bot.md](docs/setup-telegram-bot.md))
 
 > **Catatan Port di Server:** Default Compose memakai port `3053` untuk AdGuard Web UI dan `8090` untuk Dashboard WiFi Monitor agar tidak bentrok dengan layanan web lain di port `80` atau `3000`.
 
@@ -79,6 +100,14 @@ docker compose up -d --build
 ### 5. Arahkan DNS dari Router OpenWrt (Opsi C)
 
 Ikuti panduan lengkap di [docs/setup-router-opsi-c.md](docs/setup-router-opsi-c.md).
+
+---
+
+## Pemasangan di Raspberry Pi
+
+Jika Anda ingin menjalankan server 24 jam yang hemat listrik menggunakan **Raspberry Pi (3B+ / 4 / 5)** dengan Raspberry Pi OS Lite 64-bit, ikuti panduan langkah demi langkah (persiapan OS, IP statis Ethernet, Docker, swap 2 GB untuk build Rust, optimasi microSD, dan troubleshooting) di:
+
+👉 **[Panduan Setup Raspberry Pi (docs/setup-raspberry-pi.md)](docs/setup-raspberry-pi.md)**
 
 ---
 

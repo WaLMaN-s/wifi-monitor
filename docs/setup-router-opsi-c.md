@@ -6,6 +6,8 @@ Sesuai keputusan arsitektur pada PRD, **Opsi C** digunakan karena akun user bawa
 
 ## 1. Topologi Jaringan yang Disarankan
 
+![Cara Kerja WiFi Monitor Rumah dengan Router OpenWrt dan Raspberry Pi](images/arsitektur-hardware.jpg)
+
 ```text
 [Internet / ISP]
        │
