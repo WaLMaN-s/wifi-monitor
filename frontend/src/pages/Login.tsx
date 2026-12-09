@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Lock, Moon, Shield, Sun, User } from 'lucide-react';
+import { Lock, Moon, Sun, User } from 'lucide-react';
+import { WifiLogo } from '../components/WifiLogo';
 import { api, setToken } from '../lib/api';
 import { useTheme } from '../lib/theme';
 
@@ -46,8 +47,8 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
       </button>
       <div className="w-full max-w-sm">
         <div className="mb-5 flex flex-col items-center text-center">
-          <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-md border border-[#d0d7de] bg-white text-[#1f2328]">
-            <Shield className="h-5 w-5" />
+          <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-md border border-[#d0d7de] bg-white">
+            <WifiLogo bars={4} connected className="h-6 w-6" />
           </div>
           <h1 className="text-lg font-semibold text-[#1f2328]">Monitor WiFi</h1>
           <p className="mt-0.5 text-xs text-[#59636e]">

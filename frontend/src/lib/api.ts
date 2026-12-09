@@ -84,6 +84,88 @@ export interface SystemHealth {
   total_processed: number;
 }
 
+export interface WifiInfo {
+  connected: boolean;
+  is_wireless: boolean;
+  interface: string;
+  ssid: string;
+  detected_ssid: string | null;
+  custom_ssid: string | null;
+  bssid: string | null;
+  frequency_ghz: number | null;
+  band: string | null;
+  link_speed_mbps: number | null;
+  signal_dbm: number | null;
+  signal_percent: number | null;
+  signal_label: string;
+  signal_bars: number;
+}
+
+export interface TrafficStats {
+  rx_bytes_per_sec: number;
+  tx_bytes_per_sec: number;
+  rx_total_bytes: number;
+  tx_total_bytes: number;
+}
+
+export interface LatencyInfo {
+  gateway_ip: string | null;
+  gateway_ms: number | null;
+  internet_target: string;
+  internet_ms: number | null;
+  internet_online: boolean;
+}
+
+export interface DnsPerfInfo {
+  adguard_ok: boolean;
+  avg_processing_ms: number | null;
+  queries_24h: number;
+  blocked_24h: number;
+  blocked_percent: number;
+}
+
+export interface IpInfo {
+  lan_ip: string | null;
+  tailscale_ip: string | null;
+}
+
+export interface ServerHealthInfo {
+  cpu_percent: number | null;
+  load_1m: number | null;
+  ram_used_mb: number;
+  ram_total_mb: number;
+  ram_percent: number;
+  temp_celsius: number | null;
+  uptime_seconds: number;
+}
+
+export interface SpeedtestResult {
+  download_mbps: number;
+  upload_mbps: number;
+  ping_ms: number | null;
+  provider: string;
+  tested_at: string;
+}
+
+export interface PublicIpResponse {
+  ip: string;
+  org: string | null;
+  city: string | null;
+  region: string | null;
+  country: string | null;
+}
+
+export interface NetworkStatusResponse {
+  wifi: WifiInfo;
+  traffic: TrafficStats;
+  latency: LatencyInfo;
+  dns_perf: DnsPerfInfo;
+  ip_info: IpInfo;
+  server: ServerHealthInfo;
+  last_speedtest: SpeedtestResult | null;
+  collected_at: string;
+}
+
 export interface OverviewResponse {
   active_devices: number;
   queries_today: number;
@@ -486,6 +568,18 @@ export const api = {
       body: JSON.stringify({ settings }),
     }),
   testTelegram: () => request<{ ok: boolean; sent_to: number }>('/api/rules/telegram/test', { method: 'POST' }),
+
+  networkStatus: () => request<NetworkStatusResponse>('/api/network/status'),
+  runSpeedtest: () =>
+    request<SpeedtestResult>('/api/network/speedtest', {
+      method: 'POST',
+    }),
+  publicIp: () => request<PublicIpResponse>('/api/network/public-ip'),
+  updateWifiName: (custom_ssid: string) =>
+    request<{ ok: boolean; custom_ssid: string | null }>('/api/network/wifi-name', {
+      method: 'PUT',
+      body: JSON.stringify({ custom_ssid }),
+    }),
 
   async downloadCsv(params: { device_id?: number; category?: string; search?: string; days?: number }) {
     const qs = new URLSearchParams();

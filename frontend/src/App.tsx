@@ -4,6 +4,7 @@ import { Layout } from './components/Layout';
 import { ToastContainer, playAlertSound } from './components/Toast';
 import {
   AlertWithDevice,
+  NetworkStatusResponse,
   SystemHealth,
   api,
   getToken,
@@ -29,9 +30,19 @@ const AuthenticatedShell: React.FC<{ username: string; onLogout: () => void }> =
   const [recentAlerts, setRecentAlerts] = useState<AlertWithDevice[]>([]);
   const [toasts, setToasts] = useState<AlertWithDevice[]>([]);
   const [health, setHealth] = useState<SystemHealth | null>(null);
+  const [networkStatus, setNetworkStatus] = useState<NetworkStatusResponse | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [flashEnabled, setFlashEnabled] = useState(true);
+
+  const refreshNetworkStatus = useCallback(async () => {
+    try {
+      const res = await api.networkStatus();
+      setNetworkStatus(res);
+    } catch {
+      // abaikan
+    }
+  }, []);
 
   const loadPreferences = useCallback(async () => {
     try {
@@ -56,6 +67,8 @@ const AuthenticatedShell: React.FC<{ username: string; onLogout: () => void }> =
   useEffect(() => {
     loadPreferences();
     refreshAlerts();
+    refreshNetworkStatus();
+    const netTimer = window.setInterval(refreshNetworkStatus, 10000);
     wsClient.start();
 
     const unsubStatus = wsClient.subscribeStatus(setWsConnected);
@@ -81,11 +94,12 @@ const AuthenticatedShell: React.FC<{ username: string; onLogout: () => void }> =
     });
 
     return () => {
+      window.clearInterval(netTimer);
       unsubStatus();
       unsubMsg();
       wsClient.stop();
     };
-  }, [loadPreferences, refreshAlerts, soundEnabled]);
+  }, [loadPreferences, refreshAlerts, refreshNetworkStatus, soundEnabled]);
 
   // Kedipkan judul tab browser ketika ada notifikasi belum dibaca (FR-38)
   useEffect(() => {
@@ -139,6 +153,7 @@ const AuthenticatedShell: React.FC<{ username: string; onLogout: () => void }> =
       <Layout
         username={username}
         health={health}
+        networkStatus={networkStatus}
         wsConnected={wsConnected}
         unreadCount={unreadCount}
         recentAlerts={recentAlerts}
@@ -156,7 +171,15 @@ const AuthenticatedShell: React.FC<{ username: string; onLogout: () => void }> =
         onLogout={onLogout}
       >
         <Routes>
-          <Route path="/" element={<Beranda />} />
+          <Route
+            path="/"
+            element={
+              <Beranda
+                networkStatus={networkStatus}
+                onNetworkStatusUpdated={setNetworkStatus}
+              />
+            }
+          />
           <Route path="/feed" element={<FeedLive />} />
           <Route path="/perangkat" element={<Perangkat />} />
           <Route path="/perangkat/:id" element={<Perangkat />} />

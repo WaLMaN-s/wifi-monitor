@@ -1,5 +1,6 @@
 use crate::adguard::models::{
-    AdGuardStatus, ClientsResponse, DhcpStatusResponse, QueryLogItem, QueryLogResponse,
+    AdGuardStats, AdGuardStatus, ClientsResponse, DhcpStatusResponse, QueryLogItem,
+    QueryLogResponse,
 };
 use anyhow::{Context, Result};
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
@@ -95,6 +96,15 @@ impl AdGuardClient {
         let resp = self.apply_auth(self.http.get(&url)).send().await?;
         if !resp.status().is_success() {
             anyhow::bail!("AdGuard /control/dhcp/status HTTP {}", resp.status());
+        }
+        Ok(resp.json().await?)
+    }
+
+    pub async fn get_stats(&self) -> Result<AdGuardStats> {
+        let url = format!("{}/control/stats", self.base_url);
+        let resp = self.apply_auth(self.http.get(&url)).send().await?;
+        if !resp.status().is_success() {
+            anyhow::bail!("AdGuard /control/stats HTTP {}", resp.status());
         }
         Ok(resp.json().await?)
     }

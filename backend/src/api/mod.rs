@@ -2,6 +2,7 @@ pub mod alerts;
 pub mod auth;
 pub mod devices;
 pub mod events;
+pub mod network;
 pub mod rules;
 pub mod stats;
 pub mod ws;
@@ -26,6 +27,10 @@ pub fn build_router(state: AppState) -> Router {
         .route("/stats/overview", get(stats::overview))
         .route("/stats/report", get(stats::report))
         .route("/stats/export.csv", get(stats::export_csv))
+        .route("/network/status", get(network::status))
+        .route("/network/speedtest", post(network::run_speedtest))
+        .route("/network/public-ip", get(network::public_ip))
+        .route("/network/wifi-name", put(network::update_wifi_name))
         .route("/devices", get(devices::list))
         .route(
             "/devices/{id}",

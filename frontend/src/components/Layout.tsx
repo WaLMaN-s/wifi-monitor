@@ -8,19 +8,19 @@ import {
   LogOut,
   Menu,
   Moon,
-  Shield,
   Sliders,
   Sun,
-  Wifi,
   X,
 } from 'lucide-react';
-import { AlertWithDevice, SystemHealth } from '../lib/api';
+import { AlertWithDevice, NetworkStatusResponse, SystemHealth } from '../lib/api';
 import { useTheme } from '../lib/theme';
 import { NotifBell } from './NotifBell';
+import { WifiLogo } from './WifiLogo';
 
 interface LayoutProps {
   username: string;
   health: SystemHealth | null;
+  networkStatus: NetworkStatusResponse | null;
   wsConnected: boolean;
   unreadCount: number;
   recentAlerts: AlertWithDevice[];
@@ -43,6 +43,7 @@ const NAV_ITEMS = [
 export const Layout: React.FC<LayoutProps> = ({
   username,
   health,
+  networkStatus,
   wsConnected,
   unreadCount,
   recentAlerts,
@@ -57,18 +58,28 @@ export const Layout: React.FC<LayoutProps> = ({
   const { theme, toggleTheme } = useTheme();
 
   const dnsHealthy = health ? health.adguard_ok && health.adguard_running : false;
+  const wifi = networkStatus?.wifi ?? null;
+  const inetMs = networkStatus?.latency.internet_ms ?? null;
 
   return (
     <div className="flex min-h-screen bg-[#f6f8fa] text-[#1f2328]">
       {/* Sidebar Desktop */}
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-[#d0d7de] bg-white md:flex">
         <div className="flex h-14 items-center gap-2.5 border-b border-[#d0d7de] px-4">
-          <div className="flex h-8 w-8 items-center justify-center rounded-md border border-[#d0d7de] bg-[#f6f8fa] text-[#1f2328]">
-            <Shield className="h-4 w-4" />
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#d0d7de] bg-[#f6f8fa]">
+            <WifiLogo
+              bars={wifi ? wifi.signal_bars : 4}
+              connected={wifi ? wifi.connected : true}
+              className="h-4 w-4"
+            />
           </div>
           <div className="min-w-0">
             <h1 className="truncate text-sm font-semibold text-[#1f2328]">Monitor WiFi</h1>
-            <p className="truncate text-[11px] text-[#59636e]">DNS Lokal</p>
+            <p className="truncate font-mono text-[11px] text-[#59636e]">
+              {wifi
+                ? `${wifi.ssid}${wifi.link_speed_mbps ? ` • ${wifi.link_speed_mbps} Mb/s` : ''}`
+                : 'DNS Lokal'}
+            </p>
           </div>
         </div>
 
@@ -132,8 +143,12 @@ export const Layout: React.FC<LayoutProps> = ({
           <aside className="relative z-10 flex w-64 flex-col border-r border-[#d0d7de] bg-white p-3">
             <div className="mb-3 flex items-center justify-between border-b border-[#d0d7de] pb-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-[#1f2328]">
-                <Wifi className="h-4 w-4 text-[#0969da]" />
-                Monitor WiFi
+                <WifiLogo
+                  bars={wifi ? wifi.signal_bars : 4}
+                  connected={wifi ? wifi.connected : true}
+                  className="h-4 w-4"
+                />
+                <span className="truncate">{wifi ? wifi.ssid : 'Monitor WiFi'}</span>
               </div>
               <button
                 onClick={() => setMobileOpen(false)}
@@ -191,6 +206,20 @@ export const Layout: React.FC<LayoutProps> = ({
                   ? `DNS Aktif ${health?.adguard_version || ''}`
                   : 'Menunggu koneksi AdGuard Home'}
               </span>
+              {wifi && (
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-[#d0d7de] bg-[#f6f8fa] px-2 py-0.5 font-mono text-[11px] text-[#1f2328]">
+                  <WifiLogo bars={wifi.signal_bars} connected={wifi.connected} className="h-3.5 w-3.5" />
+                  <span className="max-w-[120px] truncate font-medium">{wifi.ssid}</span>
+                  {wifi.link_speed_mbps !== null && (
+                    <span className="hidden text-[#59636e] md:inline">
+                      • {wifi.link_speed_mbps} Mb/s
+                    </span>
+                  )}
+                  {inetMs !== null && (
+                    <span className="hidden text-[#1a7f37] lg:inline">• {inetMs} ms</span>
+                  )}
+                </span>
+              )}
             </div>
           </div>
 

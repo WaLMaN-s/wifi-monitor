@@ -7,8 +7,14 @@ use crate::{
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, sync::Arc, time::Instant};
 use tokio::sync::{broadcast, Mutex, RwLock};
+
+#[derive(Debug, Default)]
+pub struct NetSamplerState {
+    pub last_traffic: Option<(Instant, String, u64, u64)>,
+    pub last_cpu: Option<(u64, u64)>,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct SystemHealth {
@@ -54,6 +60,10 @@ pub struct AppState {
     pub telegram_dedup: Arc<Mutex<HashMap<(i64, String), DateTime<Utc>>>>,
     /// device_id -> last randomized MAC warning timestamp
     pub rand_mac_warned: Arc<Mutex<HashMap<i64, DateTime<Utc>>>>,
+    /// Sampler state for live network RX/TX rate and CPU usage %
+    pub net_sampler: Arc<Mutex<NetSamplerState>>,
+    /// Lock to avoid concurrent internet speedtests
+    pub speedtest_lock: Arc<Mutex<()>>,
 }
 
 impl AppState {
@@ -73,6 +83,8 @@ impl AppState {
             health: Arc::new(RwLock::new(SystemHealth::default())),
             telegram_dedup: Arc::new(Mutex::new(HashMap::new())),
             rand_mac_warned: Arc::new(Mutex::new(HashMap::new())),
+            net_sampler: Arc::new(Mutex::new(NetSamplerState::default())),
+            speedtest_lock: Arc::new(Mutex::new(())),
         }
     }
 
