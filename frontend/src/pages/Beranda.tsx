@@ -60,32 +60,32 @@ export const Beranda: React.FC = () => {
 
   if (loading && !data) {
     return (
-      <div className="py-16 text-center text-sm text-slate-400">
+      <div className="py-16 text-center text-sm text-[#59636e]">
         Memuat ringkasan jaringan...
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d0d7de] pb-3.5">
         <div>
-          <h2 className="text-xl font-bold text-white">Ringkasan Jaringan</h2>
-          <p className="text-xs text-slate-400">
+          <h2 className="text-lg font-semibold text-[#1f2328]">Ringkasan Jaringan</h2>
+          <p className="text-xs text-[#59636e]">
             Pantau aktivitas domain seluruh perangkat secara lokal dan real-time
           </p>
         </div>
         <button
           onClick={load}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
+          className="inline-flex items-center gap-1.5 rounded-md border border-[#d0d7de] bg-white px-3 py-1.5 text-xs font-medium text-[#1f2328] hover:bg-[#f6f8fa]"
         >
-          <RefreshCw className="h-3.5 w-3.5" />
+          <RefreshCw className="h-3.5 w-3.5 text-[#59636e]" />
           Muat Ulang
         </button>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-300">
+        <div className="rounded-md border border-[#ff818266] bg-[#ffebe9] p-3.5 text-sm text-[#cf222e]">
           {error}
         </div>
       )}
@@ -93,61 +93,61 @@ export const Beranda: React.FC = () => {
       {data && (
         <>
           {/* Summary Cards */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div
               onClick={() => navigate('/perangkat')}
-              className="cursor-pointer rounded-xl border border-slate-800 bg-slate-900/70 p-4 transition hover:border-slate-700"
+              className="cursor-pointer rounded-md border border-[#d0d7de] bg-white p-4 transition hover:border-[#0969da]"
             >
-              <div className="flex items-center justify-between text-xs text-slate-400">
+              <div className="flex items-center justify-between text-xs text-[#59636e]">
                 <span>Perangkat Aktif (15 mnt)</span>
-                <Laptop className="h-4 w-4 text-sky-400" />
+                <Laptop className="h-4 w-4 text-[#0969da]" />
               </div>
-              <p className="mt-2 text-2xl font-bold text-white">
+              <p className="mt-1.5 font-mono text-2xl font-semibold text-[#1f2328]">
                 {data.active_devices}
               </p>
             </div>
 
             <div
               onClick={() => navigate('/feed')}
-              className="cursor-pointer rounded-xl border border-slate-800 bg-slate-900/70 p-4 transition hover:border-slate-700"
+              className="cursor-pointer rounded-md border border-[#d0d7de] bg-white p-4 transition hover:border-[#0969da]"
             >
-              <div className="flex items-center justify-between text-xs text-slate-400">
+              <div className="flex items-center justify-between text-xs text-[#59636e]">
                 <span>Total Query Hari Ini</span>
-                <Activity className="h-4 w-4 text-emerald-400" />
+                <Activity className="h-4 w-4 text-[#1a7f37]" />
               </div>
-              <p className="mt-2 text-2xl font-bold text-white">
+              <p className="mt-1.5 font-mono text-2xl font-semibold text-[#1f2328]">
                 {data.queries_today.toLocaleString('id-ID')}
               </p>
             </div>
 
             <div
               onClick={() => navigate('/alert')}
-              className={`cursor-pointer rounded-xl border p-4 transition ${
+              className={`cursor-pointer rounded-md border p-4 transition ${
                 data.violations_today > 0
-                  ? 'border-red-500/40 bg-red-950/25 hover:border-red-500/60'
-                  : 'border-slate-800 bg-slate-900/70 hover:border-slate-700'
+                  ? 'border-[#ff8182] bg-[#ffebe9]/50 hover:border-[#cf222e]'
+                  : 'border-[#d0d7de] bg-white hover:border-[#0969da]'
               }`}
             >
-              <div className="flex items-center justify-between text-xs text-slate-400">
+              <div className="flex items-center justify-between text-xs text-[#59636e]">
                 <span>Pelanggaran Hari Ini</span>
-                <ShieldAlert className="h-4 w-4 text-red-400" />
+                <ShieldAlert className="h-4 w-4 text-[#cf222e]" />
               </div>
-              <p className="mt-2 text-2xl font-bold text-white">
+              <p className="mt-1.5 font-mono text-2xl font-semibold text-[#1f2328]">
                 {data.violations_today.toLocaleString('id-ID')}
               </p>
             </div>
 
-            <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-              <div className="flex items-center justify-between text-xs text-slate-400">
-                <span>Status DNS & Collector</span>
-                <Server className="h-4 w-4 text-violet-400" />
+            <div className="rounded-md border border-[#d0d7de] bg-white p-4">
+              <div className="flex items-center justify-between text-xs text-[#59636e]">
+                <span>Status DNS &amp; Collector</span>
+                <Server className="h-4 w-4 text-[#59636e]" />
               </div>
-              <p className="mt-2 text-base font-bold text-white">
+              <p className="mt-1.5 text-base font-semibold text-[#1f2328]">
                 {data.health.adguard_ok && data.health.adguard_running
                   ? 'Normal'
                   : 'Gangguan'}
               </p>
-              <p className="mt-0.5 truncate text-xs text-slate-400">
+              <p className="mt-0.5 truncate font-mono text-[11px] text-[#59636e]">
                 {data.health.last_error
                   ? data.health.last_error
                   : `${data.health.adguard_version || 'AdGuard Home'} • ${data.health.total_processed} diproses`}
@@ -157,15 +157,15 @@ export const Beranda: React.FC = () => {
 
           {/* Charts */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 lg:col-span-2">
-              <h3 className="text-sm font-semibold text-white">
+            <div className="rounded-md border border-[#d0d7de] bg-white p-4 lg:col-span-2">
+              <h3 className="text-sm font-semibold text-[#1f2328]">
                 Aktivitas Query DNS (24 Jam Terakhir)
               </h3>
               <HourlyChart data={data.hourly} />
             </div>
 
-            <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-              <h3 className="mb-4 text-sm font-semibold text-white">
+            <div className="rounded-md border border-[#d0d7de] bg-white p-4">
+              <h3 className="mb-3 text-sm font-semibold text-[#1f2328]">
                 Distribusi Kategori Hari Ini
               </h3>
               <CategoryChart data={data.categories} />
@@ -173,67 +173,69 @@ export const Beranda: React.FC = () => {
           </div>
 
           {/* Recent Violations */}
-          <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/70">
-            <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
-              <h3 className="text-sm font-semibold text-white">
+          <div className="overflow-hidden rounded-md border border-[#d0d7de] bg-white">
+            <div className="flex items-center justify-between border-b border-[#d0d7de] bg-[#f6f8fa] px-4 py-2.5">
+              <h3 className="text-sm font-semibold text-[#1f2328]">
                 Pelanggaran Terbaru (Pornografi, Judol, Malware)
               </h3>
               <button
                 onClick={() => navigate('/alert')}
-                className="text-xs font-medium text-sky-400 hover:text-sky-300"
+                className="text-xs font-medium text-[#0969da] hover:underline"
               >
                 Lihat Semua Alert →
               </button>
             </div>
 
             {data.recent_violations.length === 0 ? (
-              <div className="p-8 text-center text-sm text-slate-500">
+              <div className="p-8 text-center text-sm text-[#59636e]">
                 Tidak ada akses kategori berbahaya yang tercatat.
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-800 bg-slate-900 text-xs uppercase text-slate-400">
+                  <thead className="border-b border-[#d0d7de] bg-[#f6f8fa] text-xs font-semibold text-[#59636e]">
                     <tr>
-                      <th className="px-4 py-2.5">Waktu</th>
-                      <th className="px-4 py-2.5">Perangkat</th>
-                      <th className="px-4 py-2.5">Domain</th>
-                      <th className="px-4 py-2.5">Kategori</th>
-                      <th className="px-4 py-2.5 text-right">Aksi</th>
+                      <th className="px-4 py-2">Waktu</th>
+                      <th className="px-4 py-2">Perangkat</th>
+                      <th className="px-4 py-2">Domain</th>
+                      <th className="px-4 py-2">Kategori</th>
+                      <th className="px-4 py-2 text-right">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/70">
+                  <tbody className="divide-y divide-[#d0d7de]">
                     {data.recent_violations.map((ev) => {
                       const meta = getCategoryMeta(ev.category);
                       return (
-                        <tr key={ev.id} className="hover:bg-slate-800/40">
-                          <td className="whitespace-nowrap px-4 py-2.5 text-xs text-slate-400">
+                        <tr key={ev.id} className="hover:bg-[#f6f8fa]">
+                          <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-[#59636e]">
                             {formatDateTime(ev.last_seen)}
                           </td>
                           <td className="px-4 py-2.5">
                             <button
                               onClick={() => navigate(`/perangkat/${ev.device_id}`)}
-                              className="text-left font-medium text-sky-300 hover:underline"
+                              className="text-left font-medium text-[#0969da] hover:underline"
                             >
                               {ev.device_name || 'Belum diberi nama'}
                             </button>
-                            <div className="text-xs text-slate-500">{ev.client_ip}</div>
+                            <div className="font-mono text-[11px] text-[#59636e]">
+                              {ev.client_ip}
+                            </div>
                           </td>
-                          <td className="px-4 py-2.5 font-mono text-xs text-slate-200">
+                          <td className="px-4 py-2.5 font-mono text-xs text-[#1f2328]">
                             {ev.domain}{' '}
                             {ev.hit_count > 1 && (
-                              <span className="text-slate-400">({ev.hit_count}x)</span>
+                              <span className="text-[#59636e]">({ev.hit_count}x)</span>
                             )}
                           </td>
                           <td className="px-4 py-2.5">
                             <div className="flex items-center gap-1.5">
                               <span
-                                className={`rounded border px-2 py-0.5 text-xs ${meta.badgeClass}`}
+                                className={`rounded-full border px-2 py-0.5 text-xs font-medium ${meta.badgeClass}`}
                               >
                                 {meta.label}
                               </span>
                               {ev.category_source === 'keyword' && (
-                                <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-300">
+                                <span className="rounded-full border border-[#d4a72c66] bg-[#fff8c5] px-1.5 py-0.5 text-[10px] font-medium text-[#9a6700]">
                                   Dugaan
                                 </span>
                               )}
@@ -242,7 +244,7 @@ export const Beranda: React.FC = () => {
                           <td className="px-4 py-2.5 text-right">
                             <button
                               onClick={() => markSafe(ev.domain)}
-                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2.5 py-1 text-xs text-emerald-300 hover:bg-emerald-500/25"
+                              className="inline-flex items-center gap-1 rounded-md border border-[#4ac26b66] bg-[#dafbe1] px-2.5 py-1 text-xs font-medium text-[#116329] hover:bg-[#aceebb]"
                             >
                               <CheckCircle2 className="h-3 w-3" />
                               Tandai Aman

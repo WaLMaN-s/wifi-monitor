@@ -28,66 +28,68 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-950 p-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/90 p-8 shadow-2xl">
-        <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-500/20 text-sky-400">
-            <Shield className="h-6 w-6" />
+    <div className="flex min-h-screen items-center justify-center bg-[#f6f8fa] p-4">
+      <div className="w-full max-w-sm">
+        <div className="mb-5 flex flex-col items-center text-center">
+          <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-md border border-[#d0d7de] bg-white text-[#1f2328]">
+            <Shield className="h-5 w-5" />
           </div>
-          <h1 className="text-xl font-bold text-white">Monitor WiFi</h1>
-          <p className="mt-1 text-sm text-slate-400">
+          <h1 className="text-lg font-semibold text-[#1f2328]">Monitor WiFi</h1>
+          <p className="mt-0.5 text-xs text-[#59636e]">
             Masuk sebagai admin jaringan lokal
           </p>
         </div>
 
-        {error && (
-          <div className="mb-4 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2.5 text-sm text-red-300">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-300">
-              Username
-            </label>
-            <div className="relative">
-              <User className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
-              <input
-                type="text"
-                required
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 pl-9 pr-3 text-sm text-white outline-none focus:border-sky-500"
-              />
+        <div className="rounded-md border border-[#d0d7de] bg-white p-5">
+          {error && (
+            <div className="mb-4 rounded-md border border-[#ff818266] bg-[#ffebe9] px-3 py-2 text-xs text-[#cf222e]">
+              {error}
             </div>
-          </div>
+          )}
 
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-300">
-              Password
-            </label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Masukkan password admin"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 pl-9 pr-3 text-sm text-white outline-none focus:border-sky-500"
-              />
+          <form onSubmit={handleSubmit} className="space-y-3.5">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[#1f2328]">
+                Username
+              </label>
+              <div className="relative">
+                <User className="absolute left-3 top-2.5 h-4 w-4 text-[#59636e]" />
+                <input
+                  type="text"
+                  required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  className="w-full rounded-md border border-[#d0d7de] bg-[#f6f8fa] py-1.5 pl-9 pr-3 text-sm text-[#1f2328] outline-none focus:border-[#0969da] focus:bg-white"
+                />
+              </div>
             </div>
-          </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-lg bg-sky-600 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-500 disabled:opacity-50"
-          >
-            {loading ? 'Memverifikasi...' : 'Masuk Dashboard'}
-          </button>
-        </form>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[#1f2328]">
+                Password
+              </label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-2.5 h-4 w-4 text-[#59636e]" />
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Masukkan password admin"
+                  className="w-full rounded-md border border-[#d0d7de] bg-[#f6f8fa] py-1.5 pl-9 pr-3 text-sm text-[#1f2328] outline-none focus:border-[#0969da] focus:bg-white"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full rounded-md bg-[#1f883d] py-2 text-sm font-medium text-white transition hover:bg-[#1a7f37] disabled:opacity-50"
+            >
+              {loading ? 'Memverifikasi...' : 'Masuk Dashboard'}
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );

@@ -78,30 +78,30 @@ export const AlertPage: React.FC<{ onUnreadChange: (cnt: number) => void }> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d0d7de] pb-3.5">
         <div>
-          <h2 className="text-xl font-bold text-white">Riwayat Alert & Notifikasi</h2>
-          <p className="text-xs text-slate-400">
+          <h2 className="text-lg font-semibold text-[#1f2328]">Riwayat Alert &amp; Notifikasi</h2>
+          <p className="text-xs text-[#59636e]">
             Akses berulang ke domain yang sama dalam 10 menit digabung menjadi satu notifikasi
           </p>
         </div>
 
         <button
           onClick={handleMarkAllRead}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
+          className="inline-flex items-center gap-1.5 rounded-md border border-[#d0d7de] bg-white px-3 py-1.5 text-xs font-medium text-[#1f2328] hover:bg-[#f6f8fa]"
         >
-          <CheckCheck className="h-3.5 w-3.5" />
+          <CheckCheck className="h-3.5 w-3.5 text-[#59636e]" />
           Tandai Semua Dibaca
         </button>
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-3 text-sm">
-        <Filter className="h-4 w-4 text-slate-400" />
+      <div className="flex flex-wrap items-center gap-2.5 rounded-md border border-[#d0d7de] bg-white p-3 text-sm">
+        <Filter className="h-4 w-4 text-[#59636e]" />
         <select
           value={deviceId}
           onChange={(e) => setDeviceId(e.target.value)}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-white"
+          className="rounded-md border border-[#d0d7de] bg-[#f6f8fa] px-2.5 py-1.5 text-xs text-[#1f2328] outline-none focus:border-[#0969da] focus:bg-white"
         >
           <option value="all">Semua Perangkat</option>
           {devices.map((d) => (
@@ -114,7 +114,7 @@ export const AlertPage: React.FC<{ onUnreadChange: (cnt: number) => void }> = ({
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-white"
+          className="rounded-md border border-[#d0d7de] bg-[#f6f8fa] px-2.5 py-1.5 text-xs text-[#1f2328] outline-none focus:border-[#0969da] focus:bg-white"
         >
           <option value="all">Semua Kategori</option>
           {Object.entries(CATEGORY_META).map(([key, meta]) => (
@@ -124,97 +124,97 @@ export const AlertPage: React.FC<{ onUnreadChange: (cnt: number) => void }> = ({
           ))}
         </select>
 
-        <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-300">
+        <label className="flex cursor-pointer items-center gap-2 text-xs text-[#1f2328]">
           <input
             type="checkbox"
             checked={unreadOnly}
             onChange={(e) => setUnreadOnly(e.target.checked)}
-            className="rounded border-slate-700 bg-slate-950"
+            className="rounded border-[#d0d7de]"
           />
           Hanya belum dibaca
         </label>
       </div>
 
       {/* List */}
-      <div className="space-y-2.5">
+      <div className="overflow-hidden rounded-md border border-[#d0d7de] bg-white">
         {loading && alerts.length === 0 ? (
-          <div className="py-12 text-center text-sm text-slate-400">Memuat alert...</div>
+          <div className="py-12 text-center text-sm text-[#59636e]">Memuat alert...</div>
         ) : alerts.length === 0 ? (
-          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-10 text-center text-sm text-slate-500">
+          <div className="p-10 text-center text-sm text-[#59636e]">
             Tidak ada alert yang cocok dengan filter.
           </div>
         ) : (
-          alerts.map((a) => {
-            const meta = getCategoryMeta(a.category);
-            return (
-              <div
-                key={a.id}
-                className={`flex flex-col justify-between gap-3 rounded-xl border p-4 transition sm:flex-row sm:items-center ${
-                  a.is_read === 0
-                    ? 'border-red-500/45 bg-red-950/20'
-                    : 'border-slate-800 bg-slate-900/60'
-                }`}
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {a.is_read === 0 && (
-                      <span className="h-2 w-2 rounded-full bg-red-500" />
-                    )}
-                    <span
-                      className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${meta.badgeClass}`}
-                    >
-                      {a.alert_type === 'category' ? meta.label : a.alert_type}
-                    </span>
-                    {a.category_source === 'keyword' && (
-                      <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
-                        Dugaan
+          <div className="divide-y divide-[#d0d7de]">
+            {alerts.map((a) => {
+              const meta = getCategoryMeta(a.category);
+              return (
+                <div
+                  key={a.id}
+                  className={`flex flex-col justify-between gap-3 px-4 py-3.5 transition sm:flex-row sm:items-center ${
+                    a.is_read === 0 ? 'bg-[#ffebe9]/40' : 'bg-white hover:bg-[#f6f8fa]'
+                  }`}
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {a.is_read === 0 && (
+                        <span className="h-2 w-2 rounded-full bg-[#cf222e]" />
+                      )}
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${meta.badgeClass}`}
+                      >
+                        {a.alert_type === 'category' ? meta.label : a.alert_type}
                       </span>
-                    )}
-                    {a.hit_count > 1 && (
-                      <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[11px] text-slate-300">
-                        {a.hit_count}x akses
+                      {a.category_source === 'keyword' && (
+                        <span className="rounded-full border border-[#d4a72c66] bg-[#fff8c5] px-1.5 py-0.5 text-[10px] font-semibold text-[#9a6700]">
+                          Dugaan
+                        </span>
+                      )}
+                      {a.hit_count > 1 && (
+                        <span className="rounded-full bg-[#eff1f3] px-1.5 py-0.5 font-mono text-[11px] text-[#59636e]">
+                          {a.hit_count}x akses
+                        </span>
+                      )}
+                      <span className="font-mono text-xs text-[#59636e]">
+                        {formatDateTime(a.updated_at)}
                       </span>
-                    )}
-                    <span className="text-xs text-slate-400">
-                      {formatDateTime(a.updated_at)}
-                    </span>
+                    </div>
+                    <p className="text-sm text-[#1f2328]">{a.message}</p>
                   </div>
-                  <p className="text-sm text-slate-100">{a.message}</p>
-                </div>
 
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  {a.device_id && (
-                    <button
-                      onClick={() => {
-                        if (a.is_read === 0) handleMarkRead(a.id);
-                        navigate(`/perangkat/${a.device_id}`);
-                      }}
-                      className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-700"
-                    >
-                      Lihat Perangkat
-                    </button>
-                  )}
-                  {a.alert_type === 'category' && a.domain && (
-                    <button
-                      onClick={() => handleWhitelist(a.domain, a.id)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-300 hover:bg-emerald-500/30"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Tandai Aman
-                    </button>
-                  )}
-                  {a.is_read === 0 && (
-                    <button
-                      onClick={() => handleMarkRead(a.id)}
-                      className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-700"
-                    >
-                      Tandai Dibaca
-                    </button>
-                  )}
+                  <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                    {a.device_id && (
+                      <button
+                        onClick={() => {
+                          if (a.is_read === 0) handleMarkRead(a.id);
+                          navigate(`/perangkat/${a.device_id}`);
+                        }}
+                        className="rounded-md border border-[#d0d7de] bg-[#f6f8fa] px-2.5 py-1.5 text-xs font-medium text-[#1f2328] hover:bg-[#eff1f3]"
+                      >
+                        Lihat Perangkat
+                      </button>
+                    )}
+                    {a.alert_type === 'category' && a.domain && (
+                      <button
+                        onClick={() => handleWhitelist(a.domain, a.id)}
+                        className="inline-flex items-center gap-1 rounded-md border border-[#4ac26b66] bg-[#dafbe1] px-2.5 py-1.5 text-xs font-medium text-[#116329] hover:bg-[#aceebb]"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Tandai Aman
+                      </button>
+                    )}
+                    {a.is_read === 0 && (
+                      <button
+                        onClick={() => handleMarkRead(a.id)}
+                        className="rounded-md border border-[#d0d7de] bg-white px-2.5 py-1.5 text-xs font-medium text-[#59636e] hover:bg-[#f6f8fa] hover:text-[#1f2328]"
+                      >
+                        Tandai Dibaca
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })
+              );
+            })}
+          </div>
         )}
       </div>
     </div>

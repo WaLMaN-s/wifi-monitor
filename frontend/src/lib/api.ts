@@ -233,38 +233,38 @@ export const CATEGORY_META: Record<
 > = {
   pornografi: {
     label: 'Pornografi',
-    badgeClass: 'bg-red-500/20 text-red-300 border-red-500/40',
-    barColor: '#ef4444',
+    badgeClass: 'bg-[#ffebe9] text-[#cf222e] border-[#ff818266]',
+    barColor: '#cf222e',
   },
   judi_online: {
     label: 'Judi Online',
-    badgeClass: 'bg-orange-500/20 text-orange-300 border-orange-500/40',
-    barColor: '#f97316',
+    badgeClass: 'bg-[#fff1e5] text-[#bc4c00] border-[#fb8f4466]',
+    barColor: '#bc4c00',
   },
   malware_phishing: {
     label: 'Malware & Phishing',
-    badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
-    barColor: '#dc2626',
+    badgeClass: 'bg-[#ffebe9] text-[#a40e26] border-[#ff818280]',
+    barColor: '#a40e26',
   },
   sosmed: {
     label: 'Media Sosial',
-    badgeClass: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
-    barColor: '#3b82f6',
+    badgeClass: 'bg-[#ddf4ff] text-[#0969da] border-[#54aeff66]',
+    barColor: '#0969da',
   },
   game: {
     label: 'Game',
-    badgeClass: 'bg-violet-500/20 text-violet-300 border-violet-500/40',
-    barColor: '#8b5cf6',
+    badgeClass: 'bg-[#fbefff] text-[#8250df] border-[#c297ff66]',
+    barColor: '#8250df',
   },
   streaming: {
     label: 'Streaming',
-    badgeClass: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
-    barColor: '#06b6d4',
+    badgeClass: 'bg-[#dafbe1] text-[#116329] border-[#4ac26b66]',
+    barColor: '#1a7f37',
   },
   lainnya: {
     label: 'Lainnya',
-    badgeClass: 'bg-slate-700/60 text-slate-300 border-slate-600',
-    barColor: '#64748b',
+    badgeClass: 'bg-[#eff1f3] text-[#59636e] border-[#d0d7de]',
+    barColor: '#6e7781',
   },
 };
 

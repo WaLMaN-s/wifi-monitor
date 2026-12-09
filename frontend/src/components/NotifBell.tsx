@@ -58,37 +58,35 @@ export const NotifBell: React.FC<NotifBellProps> = ({
       <button
         onClick={toggleOpen}
         aria-label="Notifikasi"
-        className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700/80 bg-slate-900 text-slate-200 transition hover:border-slate-600 hover:bg-slate-800"
+        className="relative flex h-8 w-8 items-center justify-center rounded-md border border-[#d0d7de] bg-[#f6f8fa] text-[#1f2328] transition hover:bg-[#eff1f3]"
       >
-        <Bell className="h-4 w-4" />
+        <Bell className="h-4 w-4 text-[#59636e]" />
         {unreadCount > 0 && (
-          <span className="absolute -right-1.5 -top-1.5 flex min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white shadow">
+          <span className="absolute -right-1.5 -top-1.5 flex min-w-4 items-center justify-center rounded-full bg-[#cf222e] px-1 text-[10px] font-bold text-white">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-xl border border-slate-700 bg-slate-900 shadow-2xl sm:w-96">
-          <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+        <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-md border border-[#d0d7de] bg-white shadow-lg sm:w-96">
+          <div className="flex items-center justify-between border-b border-[#d0d7de] bg-[#f6f8fa] px-3.5 py-2.5">
             <div>
-              <h3 className="text-sm font-semibold text-white">Notifikasi</h3>
-              <p className="text-xs text-slate-400">{unreadCount} belum dibaca</p>
+              <h3 className="text-xs font-semibold text-[#1f2328]">Notifikasi</h3>
+              <p className="text-[11px] text-[#59636e]">{unreadCount} belum dibaca</p>
             </div>
-            <div className="flex items-center gap-2">
-              {unreadCount > 0 && (
-                <button
-                  onClick={onMarkAllRead}
-                  className="inline-flex items-center gap-1 rounded-md bg-slate-800 px-2 py-1 text-xs text-slate-300 hover:bg-slate-700"
-                >
-                  <CheckCheck className="h-3.5 w-3.5" />
-                  Tandai dibaca
-                </button>
-              )}
-            </div>
+            {unreadCount > 0 && (
+              <button
+                onClick={onMarkAllRead}
+                className="inline-flex items-center gap-1 rounded-md border border-[#d0d7de] bg-white px-2 py-1 text-xs text-[#1f2328] hover:bg-[#f6f8fa]"
+              >
+                <CheckCheck className="h-3.5 w-3.5 text-[#59636e]" />
+                Tandai dibaca
+              </button>
+            )}
           </div>
 
-          <div className="flex gap-1.5 border-b border-slate-800 px-3 py-2 text-xs">
+          <div className="flex gap-1 border-b border-[#d0d7de] px-3 py-1.5 text-xs">
             {[
               { id: 'all', label: 'Semua' },
               { id: 'pornografi', label: 'Pornografi' },
@@ -100,8 +98,8 @@ export const NotifBell: React.FC<NotifBellProps> = ({
                 onClick={() => setFilterCat(tab.id)}
                 className={`rounded-md px-2 py-1 transition ${
                   filterCat === tab.id
-                    ? 'bg-sky-500/20 font-semibold text-sky-300'
-                    : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                    ? 'bg-[#eff1f3] font-semibold text-[#1f2328]'
+                    : 'text-[#59636e] hover:bg-[#f6f8fa] hover:text-[#1f2328]'
                 }`}
               >
                 {tab.label}
@@ -109,9 +107,9 @@ export const NotifBell: React.FC<NotifBellProps> = ({
             ))}
           </div>
 
-          <div className="max-h-80 divide-y divide-slate-800/80 overflow-y-auto">
+          <div className="max-h-80 divide-y divide-[#d0d7de] overflow-y-auto">
             {filtered.length === 0 ? (
-              <div className="px-4 py-8 text-center text-xs text-slate-500">
+              <div className="px-4 py-8 text-center text-xs text-[#59636e]">
                 Belum ada notifikasi pada filter ini.
               </div>
             ) : (
@@ -121,49 +119,49 @@ export const NotifBell: React.FC<NotifBellProps> = ({
                   <button
                     key={a.id}
                     onClick={() => handleItemClick(a)}
-                    className={`flex w-full flex-col gap-1 px-4 py-3 text-left transition hover:bg-slate-800/70 ${
-                      a.is_read === 0 ? 'bg-red-950/20' : ''
+                    className={`flex w-full flex-col gap-1 px-3.5 py-2.5 text-left transition hover:bg-[#f6f8fa] ${
+                      a.is_read === 0 ? 'bg-[#ffebe9]/40' : 'bg-white'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         {a.is_read === 0 && (
-                          <span className="h-2 w-2 rounded-full bg-red-500" />
+                          <span className="h-2 w-2 rounded-full bg-[#cf222e]" />
                         )}
                         <span
-                          className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${meta.badgeClass}`}
+                          className={`rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${meta.badgeClass}`}
                         >
                           {a.alert_type === 'category' ? meta.label : a.alert_type}
                         </span>
                         {a.category_source === 'keyword' && (
-                          <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-300">
+                          <span className="rounded-full border border-[#d4a72c66] bg-[#fff8c5] px-1.5 py-0.5 text-[10px] text-[#9a6700]">
                             Dugaan
                           </span>
                         )}
                         {a.hit_count > 1 && (
-                          <span className="text-[10px] font-semibold text-slate-400">
+                          <span className="font-mono text-[10px] font-semibold text-[#59636e]">
                             {a.hit_count}x
                           </span>
                         )}
                       </div>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="font-mono text-[11px] text-[#59636e]">
                         {formatDateTime(a.updated_at)}
                       </span>
                     </div>
-                    <p className="line-clamp-2 text-xs text-slate-200">{a.message}</p>
+                    <p className="line-clamp-2 text-xs text-[#1f2328]">{a.message}</p>
                   </button>
                 );
               })
             )}
           </div>
 
-          <div className="border-t border-slate-800 px-4 py-2 text-center">
+          <div className="border-t border-[#d0d7de] bg-[#f6f8fa] px-4 py-2 text-center">
             <button
               onClick={() => {
                 setOpen(false);
                 onViewAll();
               }}
-              className="text-xs font-medium text-sky-400 hover:text-sky-300"
+              className="text-xs font-medium text-[#0969da] hover:underline"
             >
               Lihat semua riwayat alert →
             </button>

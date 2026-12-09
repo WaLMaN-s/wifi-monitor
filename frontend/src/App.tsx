@@ -208,7 +208,7 @@ export function App() {
 
   if (checking) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-950 text-sm text-slate-400">
+      <div className="flex min-h-screen items-center justify-center bg-[#f6f8fa] text-sm text-[#59636e]">
         Memeriksa sesi...
       </div>
     );
