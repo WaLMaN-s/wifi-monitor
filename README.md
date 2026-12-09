@@ -108,4 +108,30 @@ File `.tar.gz` berisi snapshot SQLite, konfigurasi, `.env`, dan AdGuard Home aka
   npm install
   npm run dev
   ```
-# wifi-monitor
+
+---
+
+## Adaptasi untuk Skala Lab Kampus / Perusahaan (Daftar Tugas)
+
+Secara bawaan, proyek ini dirancang untuk jaringan WiFi rumah (~5–30 perangkat pada satu subnet LAN). Jika ingin mengadopsi atau mengembangkan proyek ini untuk **lab komputer kampus** atau **jaringan perusahaan**, berikut daftar tugas yang perlu dikerjakan sesuai skalanya:
+
+### Tahap 1 — Skala 1 Lab Komputer / Kantor Kecil (~30–100 PC, 1 subnet)
+
+Fondasi saat ini (AdGuard Home + Rust Axum + SQLite + React) masih dapat digunakan dengan beberapa peningkatan berikut:
+
+- [ ] **Tingkatkan kapasitas Collector:** Naikkan `batch_limit` di `config/config.toml` atau ubah collector dari polling API menjadi pembacaan *streaming* file query log AdGuard agar tidak ada query terlewat saat puluhan PC aktif bersamaan.
+- [ ] **Optimasi agregasi statistik di SQL:** Pindahkan perhitungan grafik 24 jam (di `backend/src/db/events.rs`) dari pemrosesan di memori menjadi `GROUP BY` langsung di query SQL.
+- [ ] **Aktifkan pemblokiran & jadwal (mis. jam ujian/kuliah):** Skema tabel `schedules` dan kolom `categories.is_blocked` sudah tersedia di migrasi `0004_rules_settings.sql`; sambungkan ke API filtering AdGuard Home serta tambahkan UI pengaturan jadwal di frontend.
+- [ ] **Perketat keamanan akses web:** Pasang reverse proxy **HTTPS** (Nginx/Caddy), batasi `CorsLayer` ke origin dashboard (ganti `CorsLayer::permissive()`), dan tambahkan *rate limiting* pada endpoint `/api/auth/login`.
+- [ ] **Paksa DNS di router/firewall lab:** Terapkan aturan DNAT/redirect semua trafik port `53` ke server DNS lokal serta blokir DoT (port `853`), domain DoH populer, dan VPN di router lab (MikroTik/OpenWrt/pfSense).
+
+### Tahap 2 — Skala Seluruh Kampus / Perusahaan (200+ perangkat, multi-VLAN)
+
+Untuk skala institusi penuh dengan banyak gedung/VLAN, diperlukan perubahan arsitektur lebih lanjut:
+
+- [ ] **Migrasi database ke PostgreSQL (+ TimescaleDB) atau ClickHouse:** Menggantikan SQLite agar sanggup menampung jutaan query DNS per hari dan banyak akses dashboard secara bersamaan.
+- [ ] **Resolusi perangkat & identitas pengguna lintas VLAN:** Karena `/proc/net/arp` hanya bekerja pada 1 subnet yang sama dan PC lab dipakai bergantian, integrasikan pemetaan IP/MAC/User dengan **DHCP Server, MikroTik API, RADIUS, Captive Portal, atau Active Directory/LDAP**.
+- [ ] **High Availability (HA) DNS:** Siapkan minimal **2 server DNS** (Primary + Secondary) dengan sinkronisasi konfigurasi agar koneksi internet kampus/kantor tidak lumpuh jika satu server bermasalah.
+- [ ] **Multi-Admin & RBAC + Audit Log:** Tambahkan manajemen banyak akun admin dengan hak akses berbeda (mis. Admin IT pusat, Asisten Lab khusus ruangan tertentu, Auditor *read-only*) beserta catatan perubahan aturan.
+- [ ] **Kanal notifikasi & integrasi eksternal:** Tambahkan opsi alert ke Email, Slack, Microsoft Teams, Webhook, atau ekspor log ke SIEM/Syslog.
+- [ ] **Kebijakan privasi & tata kelola (UU PDP):** Sediakan kebijakan penggunaan jaringan tertulis (*Acceptable Use Policy*) dan pengaturan retensi log yang disetujui pihak kampus/perusahaan.
