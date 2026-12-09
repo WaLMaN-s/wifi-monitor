@@ -1,0 +1,41 @@
+services:
+  adguardhome:
+    image: adguard/adguardhome:latest
+    container_name: wifi-monitor-adguard
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - "--no-check-update"
+      - "-c"
+      - "/opt/adguardhome/conf/AdGuardHome.yaml"
+      - "-w"
+      - "/opt/adguardhome/work"
+      - "--web-addr"
+      - "0.0.0.0:${ADGUARD_WEB_PORT:-3053}"
+    volumes:
+      - ./data/adguard/work:/opt/adguardhome/work
+      - ./data/adguard/conf:/opt/adguardhome/conf
+    environment:
+      - TZ=${TZ:-Asia/Jakarta}
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: wifi-monitor-backend
+    restart: unless-stopped
+    network_mode: host
+    depends_on:
+      - adguardhome
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - SERVER_HOST=0.0.0.0
+      - SERVER_PORT=${DASHBOARD_PORT:-8090}
+      - ADGUARD_URL=${ADGUARD_URL:-http://127.0.0.1:3053}
+      - DATABASE_URL=${DATABASE_URL:-sqlite:/app/data/wifi_monitor.db?mode=rwc}
+      - TZ=${TZ:-Asia/Jakarta}
+    volumes:
+      - ./data/backend:/app/data
+      - ./config:/app/config

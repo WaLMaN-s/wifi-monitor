@@ -1,0 +1,32 @@
+# Kata kunci domain untuk deteksi "dugaan" kategori judi online (FR-16, FR-37)
+# Satu kata kunci per baris. Fokus pada istilah khas situs judol di Indonesia.
+judol
+gacor
+maxwin
+slot88
+slot777
+slotgacor
+sbobet
+togel
+toto4d
+dewatogel
+dewabet
+pragmaticplay
+pgsoft
+idnpoker
+poker88
+dominoqq
+bandarqq
+mpo88
+nexusengine
+zeus88
+olympus88
+mahjongways
+scatterhitam
+rtp-live
+rtpslot
+linkalternatif
+bonusnewmember
+wdpasti
+jpterus
+depositpulsa

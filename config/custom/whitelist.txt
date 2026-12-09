@@ -1,0 +1,8 @@
+# Daftar domain aman (whitelist) bawaan - satu domain per baris
+# Domain di sini tidak akan dikategorikan sebagai ancaman atau memicu alert.
+# Contoh:
+# localhost
+# local
+# arpa
+# safebrowsing.googleapis.com
+# ocsp.digicert.com

@@ -1,0 +1,418 @@
+export interface Device {
+  id: number;
+  identifier: string;
+  mac: string | null;
+  name: string | null;
+  last_ip: string;
+  vendor: string | null;
+  first_seen: string;
+  last_seen: string;
+  is_monitored: number;
+  is_randomized_mac: number;
+  notes: string | null;
+}
+
+export interface DeviceSummary extends Device {
+  display_name: string;
+  is_named: boolean;
+  is_online: boolean;
+  query_count_today: number;
+  alert_count_today: number;
+  top_category: string | null;
+}
+
+export interface DnsEventWithDevice {
+  id: number;
+  timestamp: string;
+  last_seen: string;
+  device_id: number;
+  device_name: string | null;
+  device_mac: string | null;
+  client_ip: string;
+  domain: string;
+  query_type: string;
+  category: string;
+  status: string;
+  category_source: string;
+  hit_count: number;
+}
+
+export interface AlertWithDevice {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  device_id: number | null;
+  device_name: string | null;
+  device_ip: string | null;
+  alert_type: string;
+  category: string;
+  domain: string;
+  category_source: string;
+  message: string;
+  hit_count: number;
+  telegram_sent: number;
+  is_read: number;
+}
+
+export interface HourlyStat {
+  hour: string;
+  total: number;
+  violations: number;
+}
+
+export interface CategoryStat {
+  category: string;
+  count: number;
+}
+
+export interface TopDomainStat {
+  domain: string;
+  category: string;
+  category_source: string;
+  hits: number;
+  last_seen: string;
+}
+
+export interface SystemHealth {
+  adguard_ok: boolean;
+  adguard_running: boolean;
+  adguard_version: string;
+  collector_ok: boolean;
+  last_poll_at: string | null;
+  last_error: string | null;
+  total_processed: number;
+}
+
+export interface OverviewResponse {
+  active_devices: number;
+  queries_today: number;
+  violations_today: number;
+  unread_alerts: number;
+  hourly: HourlyStat[];
+  categories: CategoryStat[];
+  recent_violations: DnsEventWithDevice[];
+  health: SystemHealth;
+}
+
+export interface DeviceDetailResponse {
+  device: Device;
+  display_name: string;
+  is_online: boolean;
+  hourly: HourlyStat[];
+  categories: CategoryStat[];
+  top_domains: TopDomainStat[];
+  recent_alerts: AlertWithDevice[];
+}
+
+export interface CategoryRule {
+  id: string;
+  display_name: string;
+  is_monitored: number;
+  notify_dashboard: number;
+  notify_telegram: number;
+  is_blocked: number;
+  color: string;
+}
+
+export interface DomainRule {
+  id: number;
+  pattern: string;
+  category: string;
+  rule_type: string;
+  note: string | null;
+  created_at: string;
+}
+
+export interface BlocklistSource {
+  id: number;
+  name: string;
+  url: string;
+  category: string;
+  enabled: number;
+  last_updated: string | null;
+  domain_count: number;
+  last_error: string | null;
+}
+
+export interface RulesOverviewResponse {
+  categories: CategoryRule[];
+  domain_rules: DomainRule[];
+  blocklist_sources: BlocklistSource[];
+  settings: Record<string, string>;
+  telegram_configured: boolean;
+  classifier_stats: {
+    whitelist_count: number;
+    manual_rules_count: number;
+    blocklist_domains_count: number;
+    keywords_count: number;
+  };
+}
+
+export interface DeviceReportRow {
+  device_id: number;
+  device_name: string | null;
+  last_ip: string;
+  total_queries: number;
+  pornografi_hits: number;
+  judol_hits: number;
+  malware_hits: number;
+  sosmed_hits: number;
+  game_hits: number;
+  streaming_hits: number;
+}
+
+export const CATEGORY_META: Record<
+  string,
+  { label: string; badgeClass: string; barColor: string }
+> = {
+  pornografi: {
+    label: 'Pornografi',
+    badgeClass: 'bg-red-500/20 text-red-300 border-red-500/40',
+    barColor: '#ef4444',
+  },
+  judi_online: {
+    label: 'Judi Online',
+    badgeClass: 'bg-orange-500/20 text-orange-300 border-orange-500/40',
+    barColor: '#f97316',
+  },
+  malware_phishing: {
+    label: 'Malware & Phishing',
+    badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+    barColor: '#dc2626',
+  },
+  sosmed: {
+    label: 'Media Sosial',
+    badgeClass: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
+    barColor: '#3b82f6',
+  },
+  game: {
+    label: 'Game',
+    badgeClass: 'bg-violet-500/20 text-violet-300 border-violet-500/40',
+    barColor: '#8b5cf6',
+  },
+  streaming: {
+    label: 'Streaming',
+    badgeClass: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
+    barColor: '#06b6d4',
+  },
+  lainnya: {
+    label: 'Lainnya',
+    badgeClass: 'bg-slate-700/60 text-slate-300 border-slate-600',
+    barColor: '#64748b',
+  },
+};
+
+export function getCategoryMeta(cat: string) {
+  return CATEGORY_META[cat] ?? CATEGORY_META.lainnya;
+}
+
+export function formatTime(iso: string | null | undefined): string {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+export function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+const TOKEN_KEY = 'wm_auth_token';
+
+export function getToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setToken(token: string | null) {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+  }
+}
+
+let onUnauthorized: (() => void) | null = null;
+export function registerUnauthorizedHandler(cb: () => void) {
+  onUnauthorized = cb;
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = getToken();
+  const headers = new Headers(init.headers);
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+  if (init.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const res = await fetch(path, { ...init, headers, credentials: 'include' });
+  if (res.status === 401) {
+    setToken(null);
+    onUnauthorized?.();
+    throw new Error('Sesi berakhir, silakan login ulang');
+  }
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody.error || `HTTP ${res.status}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  login: (username: string, password: string) =>
+    request<{ token: string; username: string }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    }),
+  logout: () => request('/api/auth/logout', { method: 'POST' }),
+  me: () => request<{ username: string }>('/api/auth/me'),
+  changePassword: (current_password: string, new_password: string) =>
+    request('/api/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ current_password, new_password }),
+    }),
+
+  overview: () => request<OverviewResponse>('/api/stats/overview'),
+  report: (days: number) =>
+    request<{ days: number; since: string; devices: DeviceReportRow[] }>(
+      `/api/stats/report?days=${days}`,
+    ),
+
+  devices: () => request<DeviceSummary[]>('/api/devices'),
+  deviceDetail: (id: number) => request<DeviceDetailResponse>(`/api/devices/${id}`),
+  updateDevice: (
+    id: number,
+    data: { name?: string; is_monitored?: boolean; notes?: string },
+  ) =>
+    request<Device>(`/api/devices/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  events: (params: {
+    device_id?: number;
+    category?: string;
+    status?: string;
+    search?: string;
+    from?: string;
+    to?: string;
+    limit?: number;
+    offset?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== '' && v !== 'all') {
+        qs.set(k, String(v));
+      }
+    });
+    return request<{ items: DnsEventWithDevice[]; total: number }>(`/api/events?${qs.toString()}`);
+  },
+
+  alerts: (params: {
+    device_id?: number;
+    category?: string;
+    unread_only?: boolean;
+    limit?: number;
+    offset?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== '' && v !== 'all' && v !== false) {
+        qs.set(k, String(v));
+      }
+    });
+    return request<{ items: AlertWithDevice[]; total: number; unread_count: number }>(
+      `/api/alerts?${qs.toString()}`,
+    );
+  },
+  markAlertRead: (id: number) =>
+    request<{ ok: boolean; unread_count: number }>(`/api/alerts/${id}/read`, {
+      method: 'POST',
+    }),
+  markAllAlertsRead: () =>
+    request<{ ok: boolean; unread_count: number }>('/api/alerts/read-all', {
+      method: 'POST',
+    }),
+
+  rules: () => request<RulesOverviewResponse>('/api/rules'),
+  updateCategory: (
+    id: string,
+    data: {
+      is_monitored?: boolean;
+      notify_dashboard?: boolean;
+      notify_telegram?: boolean;
+      is_blocked?: boolean;
+    },
+  ) =>
+    request<CategoryRule>(`/api/rules/categories/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  addDomainRule: (data: {
+    pattern: string;
+    category?: string;
+    rule_type: 'whitelist' | 'blacklist' | 'custom';
+    note?: string;
+  }) =>
+    request<DomainRule>('/api/rules/domains', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  deleteDomainRule: (id: number) =>
+    request(`/api/rules/domains/${id}`, { method: 'DELETE' }),
+  addBlocklist: (data: { name: string; url: string; category: string }) =>
+    request<BlocklistSource>('/api/rules/blocklists', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  toggleBlocklist: (id: number, enabled: boolean) =>
+    request(`/api/rules/blocklists/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ enabled }),
+    }),
+  deleteBlocklist: (id: number) =>
+    request(`/api/rules/blocklists/${id}`, { method: 'DELETE' }),
+  refreshBlocklists: () =>
+    request<{ ok: boolean; sources: BlocklistSource[] }>('/api/rules/blocklists/refresh', {
+      method: 'POST',
+    }),
+  updateSettings: (settings: Record<string, string>) =>
+    request<Record<string, string>>('/api/rules/settings', {
+      method: 'PUT',
+      body: JSON.stringify({ settings }),
+    }),
+  testTelegram: () => request<{ ok: boolean; sent_to: number }>('/api/rules/telegram/test', { method: 'POST' }),
+
+  async downloadCsv(params: { device_id?: number; category?: string; search?: string; days?: number }) {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== '' && v !== 'all') {
+        qs.set(k, String(v));
+      }
+    });
+    const token = getToken();
+    const res = await fetch(`/api/stats/export.csv?${qs.toString()}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
+    });
+    if (!res.ok) throw new Error('Gagal mengunduh CSV');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `wifi-monitor-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+};

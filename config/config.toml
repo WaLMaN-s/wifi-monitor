@@ -1,0 +1,56 @@
+# Konfigurasi utama WiFi Monitoring Dashboard Rumah
+
+[server]
+host = "0.0.0.0"
+port = 8090
+static_dir = "/app/frontend/dist"
+data_dir = "/app/data"
+config_dir = "/app/config"
+
+[adguard]
+url = "http://127.0.0.1:3053"
+timeout_secs = 5
+
+[collector]
+# Interval polling query log dari AdGuard Home (detik, <= 5s sesuai FR-01)
+poll_interval_secs = 3
+# Jumlah query maksimal per polling
+batch_limit = 200
+# Gabungkan query domain identik dari perangkat yang sama dalam N detik (FR-03)
+event_collapse_secs = 30
+# Detik berturut-turut gagal menghubungi AdGuard sebelum memicu alert sistem (FR-20)
+outage_alert_after_secs = 30
+# Interval baca ulang tabel ARP/DHCP/Clients untuk resolusi MAC (detik)
+device_sync_interval_secs = 30
+
+[alerts]
+# Pembatasan frekuensi notifikasi Telegram & penggabungan alert dashboard (menit, FR-18 & FR-36)
+dedup_window_minutes = 10
+
+[retention]
+# Retensi data DNS event (hari, default 30 hari)
+default_days = 30
+# Interval pembersihan data lama (jam)
+cleanup_interval_hours = 1
+
+[blocklists]
+# Interval pembaruan blocklist otomatis (jam, minimal 1x sehari = 24 jam)
+update_interval_hours = 24
+# Direktori cache hasil download blocklist
+cache_dir = "/app/data/blocklists"
+# Download timeout per blocklist (detik)
+download_timeout_secs = 45
+
+[bypass_detection]
+# Perangkat yang biasa aktif namun diam > N menit saat jam aktif (menit, 0 = nonaktif)
+silence_warning_minutes = 0
+# Domain kanari DoH / Private Relay yang menandakan percobaan bypass DNS
+canary_domains = [
+    "use-application-dns.net",
+    "mask.icloud.com",
+    "mask-h2.icloud.com",
+    "dns.google",
+    "cloudflare-dns.com",
+    "mozilla.cloudflare-dns.com",
+    "dns.quad9.net"
+]

@@ -1,0 +1,32 @@
+# Kata kunci domain untuk deteksi "dugaan" kategori pornografi (FR-16, FR-37)
+# Satu kata kunci per baris. Hindari kata yang terlalu umum agar false positive rendah.
+pornhub
+xvideos
+xnxx
+xhamster
+redtube
+youporn
+brazzers
+bokep
+javhd
+nhentai
+hentai
+rule34
+chaturbate
+onlyfans
+spankbang
+eporner
+beeg
+tnaflix
+youjizz
+motherless
+sexvid
+adultdvd
+cam4
+stripchat
+livejasmin
+bongacams
+simp18
+simontok
+nekopoi
+doujindesu

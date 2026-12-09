@@ -1,0 +1,45 @@
+# Daftar sumber blocklist publik + kategorinya (FR-12, FR-13, FR-14)
+# Sistem juga menyertakan daftar bawaan ringan untuk sosmed, game, dan streaming
+# agar statistik langsung bekerja meski offline.
+
+[[sources]]
+name = "StevenBlack Porn Extension"
+url = "https://raw.githubusercontent.com/StevenBlack/hosts/master/alternates/porn-only/hosts"
+category = "pornografi"
+enabled = true
+
+[[sources]]
+name = "OISD NSFW Small"
+url = "https://nsfw-small.oisd.nl/"
+category = "pornografi"
+enabled = true
+
+[[sources]]
+name = "HaGeZi Gambling"
+url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/gambling.txt"
+category = "judi_online"
+enabled = true
+
+[[sources]]
+name = "StevenBlack Gambling Extension"
+url = "https://raw.githubusercontent.com/StevenBlack/hosts/master/alternates/gambling-only/hosts"
+category = "judi_online"
+enabled = true
+
+[[sources]]
+name = "Komunitas Judol Indonesia"
+url = "https://raw.githubusercontent.com/hantamjudol/blocklist/main/hosts.txt"
+category = "judi_online"
+enabled = false
+
+[[sources]]
+name = "URLHaus Malware & Phishing"
+url = "https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-hosts.txt"
+category = "malware_phishing"
+enabled = true
+
+[[sources]]
+name = "Phishing Army Blocklist"
+url = "https://phishing.army/download/phishing_army_blocklist.txt"
+category = "malware_phishing"
+enabled = true
