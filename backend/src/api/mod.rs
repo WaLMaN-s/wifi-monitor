@@ -2,7 +2,6 @@ pub mod alerts;
 pub mod auth;
 pub mod devices;
 pub mod events;
-pub mod marketplace;
 pub mod rules;
 pub mod stats;
 pub mod ws;
@@ -49,11 +48,6 @@ pub fn build_router(state: AppState) -> Router {
         .route("/rules/blocklists/{id}", patch(rules::toggle_blocklist).delete(rules::delete_blocklist))
         .route("/rules/settings", put(rules::update_settings))
         .route("/rules/telegram/test", post(rules::test_telegram))
-        .route("/marketplace", get(marketplace::get_catalog))
-        .route("/marketplace/install", post(marketplace::install_pack))
-        .route("/marketplace/sync", post(marketplace::sync_marketplace))
-        .route("/marketplace/settings", put(marketplace::update_settings))
-        .route("/marketplace/{pack_id}", delete(marketplace::uninstall_pack))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             auth::require_auth,

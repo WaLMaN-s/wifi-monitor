@@ -146,60 +146,6 @@ export interface BlocklistSource {
   last_error: string | null;
 }
 
-export interface MarketplacePackView {
-  id: string;
-  name: string;
-  version: string;
-  type: 'blocklist' | 'rule_pack' | string;
-  category: string;
-  author: string;
-  description: string;
-  tags: string[];
-  verified: boolean;
-  source_url?: string | null;
-  rule_type?: 'whitelist' | 'blacklist' | 'custom' | string | null;
-  domains: string[];
-  domain_count?: number | null;
-  homepage?: string | null;
-  updated_at?: string | null;
-  installed: boolean;
-  installed_version: string | null;
-  update_available: boolean;
-  installed_at: string | null;
-  active_domain_count: number | null;
-  last_synced_at: string | null;
-  last_error: string | null;
-  already_in_blocklists: boolean;
-}
-
-export interface MarketplaceCatalogResponse {
-  registry_url: string;
-  repository: string;
-  source: 'remote' | 'local_fallback' | string;
-  remote_error: string | null;
-  generated_at: string | null;
-  auto_sync: boolean;
-  installed_count: number;
-  updates_available: number;
-  packs: MarketplacePackView[];
-}
-
-export interface InstallPackResponse {
-  ok: boolean;
-  pack_id: string;
-  version: string;
-  pack_type: string;
-  applied_domains: number;
-  warning: string | null;
-}
-
-export interface SyncMarketplaceResponse {
-  ok: boolean;
-  updated_packs: string[];
-  refreshed_blocklists: number;
-  catalog: MarketplaceCatalogResponse;
-}
-
 export interface RulesOverviewResponse {
   categories: CategoryRule[];
   domain_rules: DomainRule[];
@@ -540,25 +486,6 @@ export const api = {
       body: JSON.stringify({ settings }),
     }),
   testTelegram: () => request<{ ok: boolean; sent_to: number }>('/api/rules/telegram/test', { method: 'POST' }),
-
-  marketplace: () => request<MarketplaceCatalogResponse>('/api/marketplace'),
-  installMarketplacePack: (pack_id: string) =>
-    request<InstallPackResponse>('/api/marketplace/install', {
-      method: 'POST',
-      body: JSON.stringify({ pack_id }),
-    }),
-  uninstallMarketplacePack: (pack_id: string) =>
-    request<{ ok: boolean; pack_id: string }>(
-      `/api/marketplace/${encodeURIComponent(pack_id)}`,
-      { method: 'DELETE' },
-    ),
-  syncMarketplace: () =>
-    request<SyncMarketplaceResponse>('/api/marketplace/sync', { method: 'POST' }),
-  updateMarketplaceSettings: (data: { registry_url?: string; auto_sync?: boolean }) =>
-    request<MarketplaceCatalogResponse>('/api/marketplace/settings', {
-      method: 'PUT',
-      body: JSON.stringify(data),
-    }),
 
   async downloadCsv(params: { device_id?: number; category?: string; search?: string; days?: number }) {
     const qs = new URLSearchParams();

@@ -41,14 +41,6 @@ cache_dir = "/app/data/blocklists"
 # Download timeout per blocklist (detik)
 download_timeout_secs = 45
 
-[marketplace]
-# URL indeks Marketplace yang otomatis di-publish oleh GitHub Marketplace Bot
-registry_url = "https://raw.githubusercontent.com/WaLMaN-s/wifi-monitor/main/marketplace/index.json"
-# Fallback katalog lokal jika server sedang offline / belum terhubung ke GitHub
-fallback_index_path = "/app/marketplace/index.json"
-# Timeout pengunduhan indeks Marketplace (detik)
-timeout_secs = 20
-
 [bypass_detection]
 # Perangkat yang biasa aktif namun diam > N menit saat jam aktif (menit, 0 = nonaktif)
 silence_warning_minutes = 0

@@ -243,8 +243,6 @@ pub async fn update_settings(
                 | "alert_on_randomized_mac"
                 | "alert_on_collector_error"
                 | "alert_on_bypass"
-                | "marketplace_registry_url"
-                | "marketplace_auto_sync"
         );
         if allowed {
             rules::set_setting(&state.db, &k, v.trim()).await?;

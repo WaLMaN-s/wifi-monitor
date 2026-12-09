@@ -16,9 +16,6 @@ Aplikasi pemantauan aktivitas DNS per perangkat di jaringan WiFi secara lokal (t
 - **Alert & Bot Telegram Interaktif:**
   - Notifikasi ke admin dengan pembatasan frekuensi (dedup 10 menit per perangkat/kategori) dan tombol cepat **Lihat detail**, **Tandai aman** (langsung masuk whitelist), & **Menu**.
   - Menu tombol inline interaktif (`/menu`) untuk navigasi 1 klik (`Status`, `Perangkat`, `Hari Ini`, `Alert`, `Cari Domain`) serta perintah `/status`, `/perangkat`, `/hariini`, `/alert`, `/cari <domain>` (khusus Chat ID admin yang terdaftar).
-- **Marketplace Blocklist & Rule Pack + GitHub Bot:**
-  - Halaman **Marketplace** di dashboard untuk memasang/menghapus paket blocklist & rule pack (whitelist edukasi/bank ID, pantau sosmed/game/streaming, anti-bypass DoH/VPN, judol Indonesia) dalam 1 klik.
-  - Ditenagai **GitHub Marketplace Bot** (`.github/workflows/marketplace-bot.yml` & `marketplace-issue-bot.yml`) yang otomatis mengubah pengajuan lewat GitHub Issue menjadi Pull Request, memvalidasi URL/domain, memberi komentar laporan di PR, dan mem-publish ulang `marketplace/index.json`.
 - **Laporan & Retensi Otomatis:** Ringkasan per perangkat, ekspor CSV, dan pembersihan otomatis data lebih lama dari 30 hari (dapat diatur).
 
 ---
@@ -41,7 +38,6 @@ Aplikasi pemantauan aktivitas DNS per perangkat di jaringan WiFi secara lokal (t
 | [docs/setup-raspberry-pi.md](docs/setup-raspberry-pi.md) | Instalasi server hemat listrik 24 jam di **Raspberry Pi** (OS 64-bit, Docker, IP statis, swap 2 GB, optimasi microSD) |
 | [docs/setup-router-opsi-c.md](docs/setup-router-opsi-c.md) | Setup **Router Kedua OpenWrt** di belakang ZTE F660, DHCP DNS Option 6, redirect DNS port 53, dan blokir DoT/DoH |
 | [docs/setup-telegram-bot.md](docs/setup-telegram-bot.md) | Cara buat **Bot Telegram** di `@BotFather`, ambil Chat ID admin, tes notifikasi, dan pakai menu tombol `/menu` |
-| [docs/marketplace-bot.md](docs/marketplace-bot.md) | Cara kerja **Marketplace Blocklist/Rule Pack**, pengajuan pack via **GitHub Bot**, dan pengaturan registry |
 
 ---
 

@@ -10,7 +10,6 @@ import {
   Moon,
   Shield,
   Sliders,
-  Store,
   Sun,
   Wifi,
   X,
@@ -38,7 +37,6 @@ const NAV_ITEMS = [
   { to: '/feed', label: 'Feed Live', icon: Activity },
   { to: '/perangkat', label: 'Perangkat', icon: Laptop },
   { to: '/alert', label: 'Alert', icon: BellRing },
-  { to: '/marketplace', label: 'Marketplace', icon: Store },
   { to: '/aturan', label: 'Aturan & Laporan', icon: Sliders },
 ];
 

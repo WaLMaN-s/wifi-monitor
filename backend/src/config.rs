@@ -15,8 +15,6 @@ pub struct FileConfig {
     pub blocklists: BlocklistsConfig,
     #[serde(default)]
     pub bypass_detection: BypassDetectionConfig,
-    #[serde(default)]
-    pub marketplace: MarketplaceConfig,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -70,38 +68,6 @@ pub struct BypassDetectionConfig {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct MarketplaceConfig {
-    #[serde(default = "default_marketplace_registry_url")]
-    pub registry_url: String,
-    #[serde(default = "default_marketplace_fallback_path")]
-    pub fallback_index_path: String,
-    #[serde(default = "default_marketplace_timeout_secs")]
-    pub timeout_secs: u64,
-}
-
-impl Default for MarketplaceConfig {
-    fn default() -> Self {
-        Self {
-            registry_url: default_marketplace_registry_url(),
-            fallback_index_path: default_marketplace_fallback_path(),
-            timeout_secs: default_marketplace_timeout_secs(),
-        }
-    }
-}
-
-fn default_marketplace_registry_url() -> String {
-    "https://raw.githubusercontent.com/WaLMaN-s/wifi-monitor/main/marketplace/index.json".to_string()
-}
-
-fn default_marketplace_fallback_path() -> String {
-    "/app/marketplace/index.json".to_string()
-}
-
-fn default_marketplace_timeout_secs() -> u64 {
-    20
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct BlocklistFileEntry {
     pub name: String,
     pub url: String,
@@ -146,9 +112,6 @@ pub struct AppConfig {
     pub blocklist_download_timeout_secs: u64,
     pub bypass_detection: BypassDetectionConfig,
     pub blocklist_sources: Vec<BlocklistFileEntry>,
-    pub marketplace_registry_url: String,
-    pub marketplace_fallback_index_path: PathBuf,
-    pub marketplace_timeout_secs: u64,
 }
 
 impl AppConfig {
@@ -240,22 +203,6 @@ impl AppConfig {
             parse_chat_ids(&env::var("TELEGRAM_ADMIN_CHAT_IDS").unwrap_or_default());
         let dashboard_public_url = env::var("DASHBOARD_PUBLIC_URL").unwrap_or_default();
 
-        let marketplace_registry_url = env::var("MARKETPLACE_REGISTRY_URL")
-            .ok()
-            .filter(|v| !v.trim().is_empty())
-            .unwrap_or_else(|| file_cfg.marketplace.registry_url.clone());
-
-        let marketplace_fallback_index_path = resolve_dir(
-            env::var("MARKETPLACE_FALLBACK_INDEX").ok().as_deref(),
-            &[
-                &file_cfg.marketplace.fallback_index_path,
-                "/app/marketplace/index.json",
-                "./marketplace/index.json",
-                "../marketplace/index.json",
-            ],
-            "./marketplace/index.json",
-        );
-
         Ok(Self {
             host,
             port,
@@ -281,9 +228,6 @@ impl AppConfig {
             blocklist_download_timeout_secs: file_cfg.blocklists.download_timeout_secs,
             bypass_detection: file_cfg.bypass_detection,
             blocklist_sources: manifest.sources,
-            marketplace_registry_url,
-            marketplace_fallback_index_path,
-            marketplace_timeout_secs: file_cfg.marketplace.timeout_secs,
         })
     }
 }
@@ -349,6 +293,5 @@ fn default_file_config(config_dir: &Path) -> FileConfig {
                 "mask-h2.icloud.com".to_string(),
             ],
         },
-        marketplace: MarketplaceConfig::default(),
     }
 }
