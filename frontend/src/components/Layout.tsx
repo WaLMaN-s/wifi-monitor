@@ -7,13 +7,16 @@ import {
   Laptop,
   LogOut,
   Menu,
+  Moon,
   Shield,
   Sliders,
   Store,
+  Sun,
   Wifi,
   X,
 } from 'lucide-react';
 import { AlertWithDevice, SystemHealth } from '../lib/api';
+import { useTheme } from '../lib/theme';
 import { NotifBell } from './NotifBell';
 
 interface LayoutProps {
@@ -53,6 +56,7 @@ export const Layout: React.FC<LayoutProps> = ({
   children,
 }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { theme, toggleTheme } = useTheme();
 
   const dnsHealthy = health ? health.adguard_ok && health.adguard_running : false;
 
@@ -193,6 +197,22 @@ export const Layout: React.FC<LayoutProps> = ({
           </div>
 
           <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={theme === 'dark' ? 'Ganti ke tema terang' : 'Ganti ke tema gelap'}
+              aria-label={theme === 'dark' ? 'Ganti ke tema terang' : 'Ganti ke tema gelap'}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#d0d7de] bg-[#f6f8fa] px-2.5 text-xs font-medium text-[#1f2328] transition hover:bg-[#eff1f3]"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-3.5 w-3.5 text-[#d29922]" />
+              ) : (
+                <Moon className="h-3.5 w-3.5 text-[#59636e]" />
+              )}
+              <span className="hidden sm:inline">
+                {theme === 'dark' ? 'Terang' : 'Gelap'}
+              </span>
+            </button>
             <NotifBell
               unreadCount={unreadCount}
               alerts={recentAlerts}

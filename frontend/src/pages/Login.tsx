@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Lock, Shield, User } from 'lucide-react';
+import { Lock, Moon, Shield, Sun, User } from 'lucide-react';
 import { api, setToken } from '../lib/api';
+import { useTheme } from '../lib/theme';
 
 interface LoginProps {
   onSuccess: (username: string) => void;
@@ -11,6 +12,7 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const { theme, toggleTheme } = useTheme();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,7 +30,20 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#f6f8fa] p-4">
+    <div className="relative flex min-h-screen items-center justify-center bg-[#f6f8fa] p-4">
+      <button
+        type="button"
+        onClick={toggleTheme}
+        title={theme === 'dark' ? 'Ganti ke tema terang' : 'Ganti ke tema gelap'}
+        className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-md border border-[#d0d7de] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1f2328] hover:bg-[#eff1f3]"
+      >
+        {theme === 'dark' ? (
+          <Sun className="h-3.5 w-3.5 text-[#d29922]" />
+        ) : (
+          <Moon className="h-3.5 w-3.5 text-[#59636e]" />
+        )}
+        {theme === 'dark' ? 'Terang' : 'Gelap'}
+      </button>
       <div className="w-full max-w-sm">
         <div className="mb-5 flex flex-col items-center text-center">
           <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-md border border-[#d0d7de] bg-white text-[#1f2328]">

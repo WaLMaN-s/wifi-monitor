@@ -233,37 +233,44 @@ export const CATEGORY_META: Record<
 > = {
   pornografi: {
     label: 'Pornografi',
-    badgeClass: 'bg-[#ffebe9] text-[#cf222e] border-[#ff818266]',
+    badgeClass:
+      'bg-[#ffebe9] text-[#cf222e] border-[#ff818266] dark:bg-[#f85149]/15 dark:text-[#ff7b72] dark:border-[#f85149]/40',
     barColor: '#cf222e',
   },
   judi_online: {
     label: 'Judi Online',
-    badgeClass: 'bg-[#fff1e5] text-[#bc4c00] border-[#fb8f4466]',
-    barColor: '#bc4c00',
+    badgeClass:
+      'bg-[#fff1e5] text-[#bc4c00] border-[#fb8f4466] dark:bg-[#db6d28]/15 dark:text-[#ffa657] dark:border-[#db6d28]/40',
+    barColor: '#d97706',
   },
   malware_phishing: {
     label: 'Malware & Phishing',
-    badgeClass: 'bg-[#ffebe9] text-[#a40e26] border-[#ff818280]',
-    barColor: '#a40e26',
+    badgeClass:
+      'bg-[#ffebe9] text-[#a40e26] border-[#ff818280] dark:bg-[#f85149]/20 dark:text-[#ff7b72] dark:border-[#f85149]/50',
+    barColor: '#da3633',
   },
   sosmed: {
     label: 'Media Sosial',
-    badgeClass: 'bg-[#ddf4ff] text-[#0969da] border-[#54aeff66]',
+    badgeClass:
+      'bg-[#ddf4ff] text-[#0969da] border-[#54aeff66] dark:bg-[#388bfd]/15 dark:text-[#58a6ff] dark:border-[#388bfd]/40',
     barColor: '#0969da',
   },
   game: {
     label: 'Game',
-    badgeClass: 'bg-[#fbefff] text-[#8250df] border-[#c297ff66]',
+    badgeClass:
+      'bg-[#fbefff] text-[#8250df] border-[#c297ff66] dark:bg-[#a371f7]/15 dark:text-[#d2a8ff] dark:border-[#a371f7]/40',
     barColor: '#8250df',
   },
   streaming: {
     label: 'Streaming',
-    badgeClass: 'bg-[#dafbe1] text-[#116329] border-[#4ac26b66]',
+    badgeClass:
+      'bg-[#dafbe1] text-[#116329] border-[#4ac26b66] dark:bg-[#2ea043]/15 dark:text-[#3fb950] dark:border-[#2ea043]/40',
     barColor: '#1a7f37',
   },
   lainnya: {
     label: 'Lainnya',
-    badgeClass: 'bg-[#eff1f3] text-[#59636e] border-[#d0d7de]',
+    badgeClass:
+      'bg-[#eff1f3] text-[#59636e] border-[#d0d7de] dark:bg-[#21262d] dark:text-[#8b949e] dark:border-[#30363d]',
     barColor: '#6e7781',
   },
 };
