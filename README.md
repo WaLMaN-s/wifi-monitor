@@ -38,6 +38,7 @@ Aplikasi pemantauan aktivitas DNS per perangkat di jaringan WiFi secara lokal (t
 | [docs/setup-raspberry-pi.md](docs/setup-raspberry-pi.md) | Instalasi server hemat listrik 24 jam di **Raspberry Pi** (OS 64-bit, Docker, IP statis, swap 2 GB, optimasi microSD) |
 | [docs/setup-router-opsi-c.md](docs/setup-router-opsi-c.md) | Setup **Router Kedua OpenWrt** di belakang ZTE F660, DHCP DNS Option 6, redirect DNS port 53, dan blokir DoT/DoH |
 | [docs/setup-telegram-bot.md](docs/setup-telegram-bot.md) | Cara buat **Bot Telegram** di `@BotFather`, ambil Chat ID admin, tes notifikasi, dan pakai menu tombol `/menu` |
+| [docs/github-pr-bot.md](docs/github-pr-bot.md) | Alur **Branch + Pull Request**, **PR Guard Bot** otomatis di GitHub, dan cara aktifkan proteksi branch `main` |
 
 ---
 
