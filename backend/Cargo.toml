@@ -2,7 +2,7 @@
 name = "wifi-monitor-backend"
 version = "0.1.0"
 edition = "2021"
-description = "WiFi Monitoring Dashboard Rumah - BackendCollector, Classifier, Alert Engine, Telegram Bot & API"
+description = "Monitor WiFi - Backend Collector, Classifier, Alert Engine, Telegram Bot & API"
 
 [dependencies]
 anyhow = "1.0"

@@ -34,7 +34,7 @@ export const Login: React.FC<LoginProps> = ({ onSuccess }) => {
           <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-500/20 text-sky-400">
             <Shield className="h-6 w-6" />
           </div>
-          <h1 className="text-xl font-bold text-white">WiFi Monitoring Rumah</h1>
+          <h1 className="text-xl font-bold text-white">Monitor WiFi</h1>
           <p className="mt-1 text-sm text-slate-400">
             Masuk sebagai admin jaringan lokal
           </p>

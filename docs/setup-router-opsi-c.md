@@ -6,7 +6,7 @@ Sesuai keputusan arsitektur pada PRD, **Opsi C** digunakan karena akun user bawa
 
 ## 1. Topologi Jaringan yang Disarankan
 
-![Cara Kerja WiFi Monitor Rumah dengan Router OpenWrt dan Raspberry Pi](images/arsitektur-hardware.jpg)
+![Cara Kerja Monitor WiFi dengan Router OpenWrt dan Raspberry Pi](images/arsitektur-hardware.jpg)
 
 ```text
 [Internet / ISP]
@@ -15,7 +15,7 @@ Sesuai keputusan arsitektur pada PRD, **Opsi C** digunakan karena akun user bawa
        │  (kabel LAN F660 ──► port WAN Router OpenWrt)
        ▼
 [Router OpenWrt] (LAN: 192.168.2.1/24, DHCP aktif)
-       ├──► Laptop Server DNS + WiFi Monitor (IP Statis: 192.168.2.10)
+       ├──► Laptop Server DNS + Monitor WiFi (IP Statis: 192.168.2.10)
        ├──► HP Ayah / HP Ibu / HP Adik / TV / Laptop
        └──► Semua perangkat bertanya DNS ke 192.168.2.10:53
 ```
@@ -115,4 +115,4 @@ Di AdGuard Home atau OpenWrt `dnsmasq`, blokir domain kanari / bootstrap DoH aga
 
 1. Sambungkan ulang WiFi di salah satu HP agar mendapat DHCP option DNS baru.
 2. Buka beberapa situs di browser HP.
-3. Cek halaman **Feed Live** dan **Perangkat** di dashboard WiFi Monitor — perangkat harus muncul dengan IP LAN dan query domainnya dalam hitungan detik (< 5 detik).
+3. Cek halaman **Feed Live** dan **Perangkat** di dashboard Monitor WiFi — perangkat harus muncul dengan IP LAN dan query domainnya dalam hitungan detik (< 5 detik).

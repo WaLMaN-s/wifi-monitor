@@ -1,6 +1,6 @@
 # Panduan Setup Bot Telegram
 
-Panduan ini menjelaskan cara membuat dan menghubungkan **Bot Telegram** ke **WiFi Monitoring Dashboard Rumah** untuk menerima notifikasi peringatan real-time serta memantau jaringan langsung lewat menu tombol inline (`/menu`).
+Panduan ini menjelaskan cara membuat dan menghubungkan **Bot Telegram** ke **Monitor WiFi** untuk menerima notifikasi peringatan real-time serta memantau jaringan langsung lewat menu tombol inline (`/menu`).
 
 ---
 
@@ -11,8 +11,8 @@ Panduan ini menjelaskan cara membuat dan menghubungkan **Bot Telegram** ke **WiF
    ```text
    /newbot
    ```
-3. Masukkan **nama tampilan bot** (contoh: `WiFi Monitor Rumah`).
-4. Masukkan **username bot** yang diakhiri kata `bot` (contoh: `wifimonitor_rumah_bot`).
+3. Masukkan **nama tampilan bot** (contoh: `Monitor WiFi`).
+4. Masukkan **username bot** yang diakhiri kata `bot` (contoh: `monitor_wifi_bot`).
 5. `@BotFather` akan membalas dengan **HTTP API Token**, misalnya:
    ```text
    1234567890:AAHxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
@@ -69,7 +69,7 @@ docker compose up -d backend
 3. Pastikan status **Token Bot Telegram** bertuliskan `Terpasang di .env` dan centang **Aktifkan notifikasi Telegram**.
 4. Klik tombol **Kirim Tes Telegram**.
 5. Jika berhasil, bot akan mengirim pesan konfirmasi:
-   > `✅ Tes Notifikasi WiFi Monitor Berhasil`
+   > `✅ Tes Notifikasi Monitor WiFi Berhasil`
 
 Anda juga bisa mengecek log backend untuk memastikan polling dan menu perintah terdaftar:
 

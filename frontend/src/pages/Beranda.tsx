@@ -70,7 +70,7 @@ export const Beranda: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-white">Ringkasan Jaringan Rumah</h2>
+          <h2 className="text-xl font-bold text-white">Ringkasan Jaringan</h2>
           <p className="text-xs text-slate-400">
             Pantau aktivitas domain seluruh perangkat secara lokal dan real-time
           </p>

@@ -63,8 +63,8 @@ export const Layout: React.FC<LayoutProps> = ({
             <Shield className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-sm font-bold text-white">WiFi Monitor</h1>
-            <p className="text-[11px] text-slate-400">Dashboard Rumah</p>
+            <h1 className="text-sm font-bold text-white">Monitor WiFi</h1>
+            <p className="text-[11px] text-slate-400">Dashboard DNS Lokal</p>
           </div>
         </div>
 
@@ -125,7 +125,7 @@ export const Layout: React.FC<LayoutProps> = ({
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2 font-bold text-white">
                 <Wifi className="h-5 w-5 text-sky-400" />
-                WiFi Monitor
+                Monitor WiFi
               </div>
               <button
                 onClick={() => setMobileOpen(false)}

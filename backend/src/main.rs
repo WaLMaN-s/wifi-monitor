@@ -37,7 +37,7 @@ async fn main() -> anyhow::Result<()> {
         port = cfg.port,
         adguard_url = %cfg.adguard_url,
         static_dir = %cfg.static_dir.display(),
-        "Memulai WiFi Monitor Rumah Backend"
+        "Memulai Monitor WiFi Backend"
     );
 
     let pool = db::init_db(&cfg.database_url, &cfg.data_dir).await?;

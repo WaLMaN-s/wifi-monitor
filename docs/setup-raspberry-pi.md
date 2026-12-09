@@ -1,10 +1,10 @@
 # Panduan Setup di Raspberry Pi
 
-Panduan ini menjelaskan cara memasang **WiFi Monitoring Dashboard Rumah** pada **Raspberry Pi** (Pi 3B+, Pi 4, atau Pi 5) sebagai server DNS hemat listrik yang menyala 24 jam.
+Panduan ini menjelaskan cara memasang **Monitor WiFi** pada **Raspberry Pi** (Pi 3B+, Pi 4, atau Pi 5) sebagai server DNS hemat listrik yang menyala 24 jam.
 
 Semua image Docker yang digunakan proyek ini (`adguard/adguardhome`, `node:22-alpine`, `rust:bookworm`, `debian:bookworm-slim`) sudah mendukung arsitektur **ARM64**.
 
-![Cara Kerja WiFi Monitor Rumah dengan Router OpenWrt dan Raspberry Pi](images/arsitektur-hardware.jpg)
+![Cara Kerja Monitor WiFi dengan Router OpenWrt dan Raspberry Pi](images/arsitektur-hardware.jpg)
 
 ---
 
@@ -37,7 +37,7 @@ Semua image Docker yang digunakan proyek ini (`adguard/adguardhome`, `node:22-al
    - **Lewat `nmcli` di Raspberry Pi OS Bookworm:**
      ```bash
      nmcli connection show
-     # Ganti "Wired connection 1", IP, gateway sesuai jaringan rumah Anda
+     # Ganti "Wired connection 1", IP, gateway sesuai jaringan Anda
      sudo nmcli connection modify "Wired connection 1" \
        ipv4.method manual \
        ipv4.addresses 192.168.2.10/24 \
@@ -152,9 +152,9 @@ free -h
 
 ---
 
-## 8. Arahkan DNS Perangkat Rumah ke Raspberry Pi
+## 8. Arahkan DNS Perangkat ke Raspberry Pi
 
-Agar semua perangkat di jaringan WiFi rumah (HP, TV, laptop) terpantau otomatis, arahkan server DNS DHCP di router ke `<IP-PI>`:
+Agar semua perangkat di jaringan WiFi (HP, TV, laptop) terpantau otomatis, arahkan server DNS DHCP di router ke `<IP-PI>`:
 
 - Jika router utama mendukung ubah DNS DHCP, isi **Primary DNS** = `<IP-PI>` (dan matikan DNS IPv6 bila tersedia).
 - Jika memakai modem provider yang terkunci (mis. ZTE F660), gunakan router kedua ber-OpenWrt sesuai panduan lengkap di [setup-router-opsi-c.md](setup-router-opsi-c.md).

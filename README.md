@@ -1,6 +1,6 @@
-# WiFi Monitoring Dashboard Rumah
+# Monitor WiFi
 
-Aplikasi pemantauan aktivitas DNS per perangkat di jaringan WiFi rumah secara lokal (tanpa mengirim data ke cloud), dibangun menggunakan **AdGuard Home** + **Backend Rust (Axum + SQLx SQLite)** + **Frontend React (Vite + TypeScript)** + **Bot Telegram Interaktif**.
+Aplikasi pemantauan aktivitas DNS per perangkat di jaringan WiFi secara lokal (tanpa mengirim data ke cloud), dibangun menggunakan **AdGuard Home** + **Backend Rust (Axum + SQLx SQLite)** + **Frontend React (Vite + TypeScript)** + **Bot Telegram Interaktif**.
 
 ---
 
@@ -22,10 +22,10 @@ Aplikasi pemantauan aktivitas DNS per perangkat di jaringan WiFi rumah secara lo
 
 ## Cara Kerja & Arsitektur (Dengan Hardware Tambahan)
 
-![Cara Kerja WiFi Monitor Rumah dengan Router OpenWrt dan Raspberry Pi](docs/images/arsitektur-hardware.jpg)
+![Cara Kerja Monitor WiFi dengan Router OpenWrt dan Raspberry Pi](docs/images/arsitektur-hardware.jpg)
 
 1. **Modem ISP (`ZTE F660`) → Router Kedua (`OpenWrt`):** Terhubung lewat kabel LAN ke port WAN router OpenWrt. Router OpenWrt menjadi WiFi utama dan membagikan konfigurasi DHCP dengan alamat DNS diarahkan ke server pemantau.
-2. **Trafik Internet vs Query DNS:** Trafik internet utama (YouTube, streaming, game, unduhan) tetap mengalir **langsung** lewat Router OpenWrt sehingga kecepatan internet rumah tidak terbebani. Hanya **query DNS (port 53)** yang mampir ke **Raspberry Pi / Laptop Server**.
+2. **Trafik Internet vs Query DNS:** Trafik internet utama (YouTube, streaming, game, unduhan) tetap mengalir **langsung** lewat Router OpenWrt sehingga kecepatan internet tidak terbebani. Hanya **query DNS (port 53)** yang mampir ke **Raspberry Pi / Laptop Server**.
 3. **Di dalam Server (24 Jam):** **AdGuard Home** menjawab query DNS dan mencatat log, lalu **Backend Rust + SQLite** mengambil log setiap beberapa detik, mencocokkan IP/MAC perangkat, mengklasifikasikan domain, dan mendeteksi pelanggaran.
 4. **Pemantauan Admin:** Hasilnya langsung tampil secara real-time di **Dashboard Web (`:8090`)** (feed live, grafik, pop-up merah) dan dikirim ke **Bot Telegram Admin** lengkap dengan tombol menu interaktif (`/menu`).
 
@@ -43,7 +43,7 @@ Aplikasi pemantauan aktivitas DNS per perangkat di jaringan WiFi rumah secara lo
 
 ## Prasyarat
 
-- Server Linux 24 jam di jaringan rumah: **Laptop Linux** (Ubuntu 24.04) **atau** **Raspberry Pi** (Pi 3B+/4/5 dengan Raspberry Pi OS Lite 64-bit, lihat [docs/setup-raspberry-pi.md](docs/setup-raspberry-pi.md)).
+- Server Linux 24 jam di jaringan lokal: **Laptop Linux** (Ubuntu 24.04) **atau** **Raspberry Pi** (Pi 3B+/4/5 dengan Raspberry Pi OS Lite 64-bit, lihat [docs/setup-raspberry-pi.md](docs/setup-raspberry-pi.md)).
 - Docker & Docker Compose v2 terpasang.
 - Router kedua ber-OpenWrt di belakang modem ZTE F660 (lihat [docs/setup-router-opsi-c.md](docs/setup-router-opsi-c.md)), atau router dengan pengaturan DNS DHCP yang bisa diubah.
 
@@ -65,7 +65,7 @@ Isi minimal:
 - `ADGUARD_USERNAME` & `ADGUARD_PASSWORD` (sama dengan akun AdGuard Home yang akan Anda buat pada langkah wizard)
 - `TELEGRAM_BOT_TOKEN` & `TELEGRAM_ADMIN_CHAT_IDS` (jika memakai notifikasi & menu Bot Telegram — lihat [docs/setup-telegram-bot.md](docs/setup-telegram-bot.md))
 
-> **Catatan Port di Server:** Default Compose memakai port `3053` untuk AdGuard Web UI dan `8090` untuk Dashboard WiFi Monitor agar tidak bentrok dengan layanan web lain di port `80` atau `3000`.
+> **Catatan Port di Server:** Default Compose memakai port `3053` untuk AdGuard Web UI dan `8090` untuk Dashboard Monitor WiFi agar tidak bentrok dengan layanan web lain di port `80` atau `3000`.
 
 ### 2. Siapkan Laptop Server (Bebaskan Port 53 & Matikan Sleep)
 
@@ -95,7 +95,7 @@ docker compose up -d --build
    ```bash
    docker compose restart backend
    ```
-4. Buka Dashboard WiFi Monitor di `http://<IP-LAPTOP>:8090`.
+4. Buka Dashboard Monitor WiFi di `http://<IP-LAPTOP>:8090`.
 
 ### 5. Arahkan DNS dari Router OpenWrt (Opsi C)
 

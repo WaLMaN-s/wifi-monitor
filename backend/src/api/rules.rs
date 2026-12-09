@@ -275,7 +275,7 @@ pub async fn test_telegram(
         client
             .send_message(
                 chat_id,
-                "✅ <b>Tes Notifikasi WiFi Monitor Berhasil</b>\nBot Telegram terhubung dengan dashboard rumah.",
+                "✅ <b>Tes Notifikasi Monitor WiFi Berhasil</b>\nBot Telegram terhubung dengan dashboard.",
                 None,
             )
             .await

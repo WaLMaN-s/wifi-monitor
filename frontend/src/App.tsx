@@ -18,7 +18,7 @@ import { FeedLive } from './pages/FeedLive';
 import { Login } from './pages/Login';
 import { Perangkat } from './pages/Perangkat';
 
-const BASE_TITLE = 'WiFi Monitor Rumah';
+const BASE_TITLE = 'Monitor WiFi';
 
 const AuthenticatedShell: React.FC<{ username: string; onLogout: () => void }> = ({
   username,

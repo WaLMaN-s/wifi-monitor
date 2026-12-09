@@ -86,7 +86,7 @@ fn inline_btn(text: impl Into<String>, callback_data: impl Into<String>) -> Inli
 }
 
 pub fn build_menu_view() -> (String, InlineKeyboardMarkup) {
-    let text = "📡 <b>WiFi Monitor Rumah</b>\n\n\
+    let text = "📡 <b>Monitor WiFi</b>\n\n\
         Pilih menu di bawah untuk langsung melihat data:"
         .to_string();
     let kb = InlineKeyboardMarkup {
@@ -239,7 +239,7 @@ pub async fn send_alert_notification(
         )
     } else {
         let msg = format!(
-            "🔔 <b>Notifikasi WiFi Monitor</b>\n\n{}\n🕒 Waktu: {}",
+            "🔔 <b>Notifikasi Monitor WiFi</b>\n\n{}\n🕒 Waktu: {}",
             html_escape(&alert.message),
             html_escape(&time_str),
         );
@@ -854,7 +854,7 @@ async fn build_status_text(state: &AppState) -> String {
 
     match stats {
         Ok((online, queries, violations, _, _)) => format!(
-            "📊 <b>Status Sistem WiFi Monitor</b>\n\n\
+            "📊 <b>Status Sistem Monitor WiFi</b>\n\n\
              • AdGuard Home: {} {}\n\
              • Collector: {}\n\
              • Perangkat Online: <b>{}</b>\n\
