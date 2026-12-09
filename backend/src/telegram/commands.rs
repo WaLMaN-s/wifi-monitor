@@ -8,8 +8,8 @@ use crate::{
     },
     state::{AppState, WsMessage},
     telegram::client::{
-        BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton,
-        ReplyKeyboardMarkup, ReplyMarkup, TelegramClient, TgUpdate,
+        BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, ReplyMarkup, TelegramClient,
+        TgUpdate,
     },
 };
 use chrono::{DateTime, Local, TimeZone, Utc};
@@ -53,7 +53,7 @@ pub fn default_bot_commands() -> Vec<BotCommand> {
     vec![
         BotCommand {
             command: "menu".to_string(),
-            description: "Tampilkan tombol menu utama".to_string(),
+            description: "Buka menu tombol utama".to_string(),
         },
         BotCommand {
             command: "status".to_string(),
@@ -75,44 +75,7 @@ pub fn default_bot_commands() -> Vec<BotCommand> {
             command: "cari".to_string(),
             description: "Cari domain di riwayat DNS".to_string(),
         },
-        BotCommand {
-            command: "help".to_string(),
-            description: "Panduan perintah bot".to_string(),
-        },
     ]
-}
-
-pub fn main_reply_keyboard() -> ReplyMarkup {
-    ReplyMarkup::Reply(ReplyKeyboardMarkup {
-        keyboard: vec![
-            vec![
-                KeyboardButton {
-                    text: BTN_STATUS.to_string(),
-                },
-                KeyboardButton {
-                    text: BTN_DEVICES.to_string(),
-                },
-            ],
-            vec![
-                KeyboardButton {
-                    text: BTN_TODAY.to_string(),
-                },
-                KeyboardButton {
-                    text: BTN_ALERTS.to_string(),
-                },
-            ],
-            vec![
-                KeyboardButton {
-                    text: BTN_SEARCH.to_string(),
-                },
-                KeyboardButton {
-                    text: BTN_MENU.to_string(),
-                },
-            ],
-        ],
-        resize_keyboard: true,
-        is_persistent: true,
-    })
 }
 
 fn inline_btn(text: impl Into<String>, callback_data: impl Into<String>) -> InlineKeyboardButton {
@@ -120,6 +83,26 @@ fn inline_btn(text: impl Into<String>, callback_data: impl Into<String>) -> Inli
         text: text.into(),
         callback_data: Some(callback_data.into()),
     }
+}
+
+pub fn build_menu_view() -> (String, InlineKeyboardMarkup) {
+    let text = "📡 <b>WiFi Monitor Rumah</b>\n\n\
+        Pilih menu di bawah untuk langsung melihat data:"
+        .to_string();
+    let kb = InlineKeyboardMarkup {
+        inline_keyboard: vec![
+            vec![
+                inline_btn("📊 Status", "cmd:status"),
+                inline_btn("📱 Perangkat", "cmd:perangkat"),
+            ],
+            vec![
+                inline_btn("🚨 Hari Ini", "cmd:hariini"),
+                inline_btn("🔔 Alert", "cmd:alert"),
+            ],
+            vec![inline_btn("🔎 Cari Domain", "cmd:cari")],
+        ],
+    };
+    (text, kb)
 }
 
 fn truncate_label(input: &str, max_chars: usize) -> String {
@@ -241,16 +224,17 @@ pub async fn send_alert_notification(
             }
         }
 
-        let mut row = Vec::new();
+        let mut row1 = Vec::new();
         if let Some(dev_id) = alert.device_id {
-            row.push(inline_btn("🔍 Lihat detail", format!("detail:{}", dev_id)));
+            row1.push(inline_btn("🔍 Lihat detail", format!("detail:{}", dev_id)));
         }
-        row.push(inline_btn("✅ Tandai aman", format!("wl_id:{}", alert.id)));
+        row1.push(inline_btn("✅ Tandai aman", format!("wl_id:{}", alert.id)));
+        let row2 = vec![inline_btn("🏠 Menu", "cmd:menu_new")];
 
         (
             msg,
             Some(ReplyMarkup::Inline(InlineKeyboardMarkup {
-                inline_keyboard: vec![row],
+                inline_keyboard: vec![row1, row2],
             })),
         )
     } else {
@@ -259,7 +243,10 @@ pub async fn send_alert_notification(
             html_escape(&alert.message),
             html_escape(&time_str),
         );
-        (msg, None)
+        let kb = InlineKeyboardMarkup {
+            inline_keyboard: vec![vec![inline_btn("🏠 Menu", "cmd:menu_new")]],
+        };
+        (msg, Some(ReplyMarkup::Inline(kb)))
     };
 
     let mut sent_any = false;
@@ -379,6 +366,9 @@ async fn handle_callback(
                 let _ = client
                     .answer_callback(callback_id, "Domain ditambahkan ke daftar aman")
                     .await;
+                let kb = InlineKeyboardMarkup {
+                    inline_keyboard: vec![vec![inline_btn("🏠 Menu", "cmd:menu")]],
+                };
                 let _ = client
                     .send_message(
                         chat_id,
@@ -386,7 +376,7 @@ async fn handle_callback(
                             "✅ Domain <code>{}</code> ditandai aman (masuk whitelist).",
                             html_escape(&alert.domain)
                         ),
-                        None,
+                        Some(ReplyMarkup::Inline(kb)),
                     )
                     .await;
             }
@@ -443,23 +433,25 @@ async fn handle_callback(
         }
     } else if data == "cancel_search" {
         session.clear_search(chat_id);
-        let _ = client.answer_callback(callback_id, "Pencarian dibatalkan").await;
-        let kb = InlineKeyboardMarkup {
-            inline_keyboard: vec![vec![
-                inline_btn("📊 Status", "cmd:status"),
-                inline_btn("📱 Perangkat", "cmd:perangkat"),
-            ]],
-        };
-        send_or_edit_inline(
-            client,
-            chat_id,
-            message_id,
-            "Pencarian dibatalkan. Silakan pilih menu di bawah.",
-            kb,
-        )
-        .await;
+        let _ = client.answer_callback(callback_id, "Kembali ke menu").await;
+        let (reply, kb) = build_menu_view();
+        send_or_edit_inline(client, chat_id, message_id, &reply, kb).await;
     } else if let Some(action) = data.strip_prefix("cmd:") {
         match action {
+            "menu" => {
+                session.clear_search(chat_id);
+                let _ = client.answer_callback(callback_id, "Menu utama").await;
+                let (reply, kb) = build_menu_view();
+                send_or_edit_inline(client, chat_id, message_id, &reply, kb).await;
+            }
+            "menu_new" => {
+                session.clear_search(chat_id);
+                let _ = client.answer_callback(callback_id, "Membuka menu...").await;
+                let (reply, kb) = build_menu_view();
+                let _ = client
+                    .send_message(chat_id, &reply, Some(ReplyMarkup::Inline(kb)))
+                    .await;
+            }
             "status" => {
                 session.clear_search(chat_id);
                 let _ = client.answer_callback(callback_id, "Memuat status...").await;
@@ -494,9 +486,7 @@ async fn handle_callback(
                     .answer_callback(callback_id, "Ketik domain yang ingin dicari")
                     .await;
                 let (reply, kb) = build_search_prompt_view();
-                let _ = client
-                    .send_message(chat_id, &reply, Some(ReplyMarkup::Inline(kb)))
-                    .await;
+                send_or_edit_inline(client, chat_id, message_id, &reply, kb).await;
             }
             _ => {
                 let _ = client.answer_callback(callback_id, "Aksi tidak dikenal").await;
@@ -512,59 +502,43 @@ async fn handle_command(
     chat_id: i64,
     text: &str,
 ) {
-    // 1. Cek tombol menu persistent keyboard terlebih dahulu
-    match text {
+    // 1. Kompatibilitas tombol keyboard lama (jika masih tampil di client user)
+    let matched_btn = match text {
         BTN_MENU => {
             session.clear_search(chat_id);
-            let _ = client
-                .send_message(chat_id, &build_menu_text(), Some(main_reply_keyboard()))
-                .await;
-            return;
+            Some(build_menu_view())
         }
         BTN_STATUS => {
             session.clear_search(chat_id);
-            let (reply, kb) = build_status_view(state).await;
-            let _ = client
-                .send_message(chat_id, &reply, Some(ReplyMarkup::Inline(kb)))
-                .await;
-            return;
+            Some(build_status_view(state).await)
         }
         BTN_DEVICES => {
             session.clear_search(chat_id);
-            let (reply, kb) = build_devices_view(state).await;
-            let _ = client
-                .send_message(chat_id, &reply, Some(ReplyMarkup::Inline(kb)))
-                .await;
-            return;
+            Some(build_devices_view(state).await)
         }
         BTN_TODAY => {
             session.clear_search(chat_id);
-            let (reply, kb) = build_today_view(state).await;
-            let _ = client
-                .send_message(chat_id, &reply, Some(ReplyMarkup::Inline(kb)))
-                .await;
-            return;
+            Some(build_today_view(state).await)
         }
         BTN_ALERTS => {
             session.clear_search(chat_id);
-            let (reply, kb) = build_unread_alerts_view(state).await;
-            let _ = client
-                .send_message(chat_id, &reply, Some(ReplyMarkup::Inline(kb)))
-                .await;
-            return;
+            Some(build_unread_alerts_view(state).await)
         }
         BTN_SEARCH => {
             session.start_search(chat_id);
-            let (reply, kb) = build_search_prompt_view();
-            let _ = client
-                .send_message(chat_id, &reply, Some(ReplyMarkup::Inline(kb)))
-                .await;
-            return;
+            Some(build_search_prompt_view())
         }
-        _ => {}
+        _ => None,
+    };
+
+    if let Some((reply, kb)) = matched_btn {
+        let _ = client
+            .send_message(chat_id, &reply, Some(ReplyMarkup::Inline(kb)))
+            .await;
+        return;
     }
 
-    // 2. Cek apakah sedang dalam mode input pencarian domain (tanpa harus ketik /cari)
+    // 2. Jika sedang dalam mode input pencarian domain (tanpa perlu ketik /cari)
     if !text.starts_with('/') && !text.is_empty() && session.take_active_search(chat_id) {
         let (reply, kb) = build_search_view(state, text).await;
         if let Err(e) = client
@@ -586,79 +560,57 @@ async fn handle_command(
         .to_ascii_lowercase();
     let arg = parts.next().unwrap_or("").trim();
 
-    let (reply, markup) = match cmd.as_str() {
-        "/start" | "/menu" | "/help" => {
+    let (reply, kb) = match cmd.as_str() {
+        "/start" | "/menu" | "/help" | "/batal" => {
             session.clear_search(chat_id);
-            (build_menu_text(), Some(main_reply_keyboard()))
-        }
-        "/batal" => {
-            session.clear_search(chat_id);
-            (
-                "Aksi dibatalkan. Silakan pilih tombol menu di bawah.".to_string(),
-                Some(main_reply_keyboard()),
-            )
+            build_menu_view()
         }
         "/status" => {
             session.clear_search(chat_id);
-            let (r, kb) = build_status_view(state).await;
-            (r, Some(ReplyMarkup::Inline(kb)))
+            build_status_view(state).await
         }
         "/perangkat" => {
             session.clear_search(chat_id);
-            let (r, kb) = build_devices_view(state).await;
-            (r, Some(ReplyMarkup::Inline(kb)))
+            build_devices_view(state).await
         }
         "/hariini" => {
             session.clear_search(chat_id);
-            let (r, kb) = build_today_view(state).await;
-            (r, Some(ReplyMarkup::Inline(kb)))
+            build_today_view(state).await
         }
         "/alert" => {
             session.clear_search(chat_id);
-            let (r, kb) = build_unread_alerts_view(state).await;
-            (r, Some(ReplyMarkup::Inline(kb)))
+            build_unread_alerts_view(state).await
         }
         "/cari" => {
             if arg.is_empty() {
                 session.start_search(chat_id);
-                let (r, kb) = build_search_prompt_view();
-                (r, Some(ReplyMarkup::Inline(kb)))
+                build_search_prompt_view()
             } else {
                 session.clear_search(chat_id);
-                let (r, kb) = build_search_view(state, arg).await;
-                (r, Some(ReplyMarkup::Inline(kb)))
+                build_search_view(state, arg).await
             }
         }
-        _ => (
-            "Perintah tidak dikenali. Gunakan tombol menu di bawah atau ketik /menu.".to_string(),
-            Some(main_reply_keyboard()),
-        ),
+        _ => {
+            session.clear_search(chat_id);
+            build_menu_view()
+        }
     };
 
-    if let Err(e) = client.send_message(chat_id, &reply, markup).await {
+    if let Err(e) = client
+        .send_message(chat_id, &reply, Some(ReplyMarkup::Inline(kb)))
+        .await
+    {
         tracing::warn!(chat_id = chat_id, error = %e, "Gagal membalas perintah Telegram");
     }
 }
 
-fn build_menu_text() -> String {
-    "📡 <b>Menu WiFi Monitor Rumah</b>\n\n\
-     Silakan tekan tombol menu di bawah (tidak perlu mengetik manual):\n\
-     • <b>📊 Status</b> — kondisi sistem & perangkat online\n\
-     • <b>📱 Perangkat</b> — daftar perangkat & tombol detail\n\
-     • <b>🚨 Hari Ini</b> — ringkasan pelanggaran hari ini\n\
-     • <b>🔔 Alert</b> — notifikasi belum dibaca & tandai dibaca\n\
-     • <b>🔎 Cari Domain</b> — cek siapa yang membuka domain tertentu"
-        .to_string()
-}
-
 fn build_search_prompt_view() -> (String, InlineKeyboardMarkup) {
     let text = "🔎 <b>Cari Domain</b>\n\n\
-        Silakan kirim nama domain atau kata kunci yang ingin dicari \
-        (contoh: <code>youtube.com</code> atau <code>slot</code>).\n\n\
-        <i>Tekan tombol menu lain atau Batal untuk keluar dari mode cari.</i>"
+        Ketik dan kirim nama domain atau kata kunci yang ingin dicari \
+        (contoh: <code>youtube.com</code> atau <code>slot</code>)."
         .to_string();
     let kb = InlineKeyboardMarkup {
-        inline_keyboard: vec![vec![inline_btn("❌ Batal", "cancel_search")]],
+        inline_keyboard: vec![vec![inline_btn("🏠 Kembali ke Menu", "cancel_search")]],
     };
     (text, kb)
 }
@@ -671,10 +623,7 @@ async fn build_status_view(state: &AppState) -> (String, InlineKeyboardMarkup) {
                 inline_btn("🔄 Refresh", "cmd:status"),
                 inline_btn("📱 Perangkat", "cmd:perangkat"),
             ],
-            vec![
-                inline_btn("🚨 Hari Ini", "cmd:hariini"),
-                inline_btn("🔔 Alert", "cmd:alert"),
-            ],
+            vec![inline_btn("🏠 Menu", "cmd:menu")],
         ],
     };
     (text, kb)
@@ -688,7 +637,7 @@ async fn build_devices_view(state: &AppState) -> (String, InlineKeyboardMarkup) 
                 let kb = InlineKeyboardMarkup {
                     inline_keyboard: vec![vec![
                         inline_btn("🔄 Refresh", "cmd:perangkat"),
-                        inline_btn("📊 Status", "cmd:status"),
+                        inline_btn("🏠 Menu", "cmd:menu"),
                     ]],
                 };
                 return ("Belum ada perangkat yang tercatat.".to_string(), kb);
@@ -734,7 +683,7 @@ async fn build_devices_view(state: &AppState) -> (String, InlineKeyboardMarkup) 
             }
             rows.push(vec![
                 inline_btn("🔄 Refresh", "cmd:perangkat"),
-                inline_btn("📊 Status", "cmd:status"),
+                inline_btn("🏠 Menu", "cmd:menu"),
             ]);
 
             (
@@ -747,7 +696,10 @@ async fn build_devices_view(state: &AppState) -> (String, InlineKeyboardMarkup) 
         Err(e) => (
             format!("Gagal memuat perangkat: {}", html_escape(&e.to_string())),
             InlineKeyboardMarkup {
-                inline_keyboard: vec![vec![inline_btn("🔄 Coba Lagi", "cmd:perangkat")]],
+                inline_keyboard: vec![vec![
+                    inline_btn("🔄 Coba Lagi", "cmd:perangkat"),
+                    inline_btn("🏠 Menu", "cmd:menu"),
+                ]],
             },
         ),
     }
@@ -756,10 +708,13 @@ async fn build_devices_view(state: &AppState) -> (String, InlineKeyboardMarkup) 
 async fn build_today_view(state: &AppState) -> (String, InlineKeyboardMarkup) {
     let text = build_today_text(state).await;
     let kb = InlineKeyboardMarkup {
-        inline_keyboard: vec![vec![
-            inline_btn("🔄 Refresh", "cmd:hariini"),
-            inline_btn("🔔 Alert", "cmd:alert"),
-        ]],
+        inline_keyboard: vec![
+            vec![
+                inline_btn("🔄 Refresh", "cmd:hariini"),
+                inline_btn("🔔 Alert", "cmd:alert"),
+            ],
+            vec![inline_btn("🏠 Menu", "cmd:menu")],
+        ],
     };
     (text, kb)
 }
@@ -778,7 +733,7 @@ async fn build_unread_alerts_view(state: &AppState) -> (String, InlineKeyboardMa
                 let kb = InlineKeyboardMarkup {
                     inline_keyboard: vec![vec![
                         inline_btn("🔄 Refresh", "cmd:alert"),
-                        inline_btn("📊 Status", "cmd:status"),
+                        inline_btn("🏠 Menu", "cmd:menu"),
                     ]],
                 };
                 return (
@@ -831,7 +786,7 @@ async fn build_unread_alerts_view(state: &AppState) -> (String, InlineKeyboardMa
                     vec![inline_btn("✅ Tandai Semua Dibaca", "read_all")],
                     vec![
                         inline_btn("🔄 Refresh", "cmd:alert"),
-                        inline_btn("📊 Status", "cmd:status"),
+                        inline_btn("🏠 Menu", "cmd:menu"),
                     ],
                 ],
             };
@@ -840,7 +795,10 @@ async fn build_unread_alerts_view(state: &AppState) -> (String, InlineKeyboardMa
         Err(e) => (
             format!("Gagal memuat alert: {}", html_escape(&e.to_string())),
             InlineKeyboardMarkup {
-                inline_keyboard: vec![vec![inline_btn("🔄 Coba Lagi", "cmd:alert")]],
+                inline_keyboard: vec![vec![
+                    inline_btn("🔄 Coba Lagi", "cmd:alert"),
+                    inline_btn("🏠 Menu", "cmd:menu"),
+                ]],
             },
         ),
     }
@@ -851,7 +809,7 @@ async fn build_search_view(state: &AppState, query: &str) -> (String, InlineKeyb
     let kb = InlineKeyboardMarkup {
         inline_keyboard: vec![vec![
             inline_btn("🔎 Cari Lagi", "cmd:cari"),
-            inline_btn("📊 Status", "cmd:status"),
+            inline_btn("🏠 Menu", "cmd:menu"),
         ]],
     };
     (text, kb)
@@ -863,10 +821,13 @@ async fn build_device_detail_view(
 ) -> (String, InlineKeyboardMarkup) {
     let text = build_device_detail_text(state, device_id).await;
     let kb = InlineKeyboardMarkup {
-        inline_keyboard: vec![vec![
-            inline_btn("🔄 Refresh", format!("detail_edit:{}", device_id)),
-            inline_btn("⬅️ Perangkat", "cmd:perangkat"),
-        ]],
+        inline_keyboard: vec![
+            vec![
+                inline_btn("🔄 Refresh", format!("detail_edit:{}", device_id)),
+                inline_btn("⬅️ Perangkat", "cmd:perangkat"),
+            ],
+            vec![inline_btn("🏠 Menu", "cmd:menu")],
+        ],
     };
     (text, kb)
 }
@@ -1038,14 +999,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_reply_keyboard_serialization_and_commands() {
-        let val = serde_json::to_value(main_reply_keyboard()).expect("serialize reply keyboard");
-        assert_eq!(val["resize_keyboard"], true);
-        assert_eq!(val["is_persistent"], true);
-        assert_eq!(val["keyboard"].as_array().unwrap().len(), 3);
+    fn test_inline_menu_and_commands() {
+        let (_text, kb) = build_menu_view();
+        assert_eq!(kb.inline_keyboard.len(), 3);
+        let callbacks: Vec<_> = kb
+            .inline_keyboard
+            .iter()
+            .flatten()
+            .filter_map(|b| b.callback_data.as_deref())
+            .collect();
+        assert_eq!(
+            callbacks,
+            vec!["cmd:status", "cmd:perangkat", "cmd:hariini", "cmd:alert", "cmd:cari"]
+        );
 
         let cmds = default_bot_commands();
-        assert!(cmds.iter().any(|c| c.command == "menu"));
+        assert_eq!(cmds[0].command, "menu");
         assert!(cmds.iter().any(|c| c.command == "alert"));
     }
 
@@ -1056,7 +1025,6 @@ mod tests {
 
         session.start_search(100);
         assert!(session.take_active_search(100));
-        // Second call should be false because it was consumed
         assert!(!session.take_active_search(100));
 
         session.start_search(200);

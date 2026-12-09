@@ -54,6 +54,7 @@ pub struct InlineKeyboardButton {
     pub callback_data: Option<String>,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Serialize)]
 pub struct ReplyKeyboardMarkup {
     pub keyboard: Vec<Vec<KeyboardButton>>,
@@ -61,11 +62,13 @@ pub struct ReplyKeyboardMarkup {
     pub is_persistent: bool,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Serialize)]
 pub struct KeyboardButton {
     pub text: String,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Serialize)]
 #[serde(untagged)]
 pub enum ReplyMarkup {
