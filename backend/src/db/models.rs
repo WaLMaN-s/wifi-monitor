@@ -13,6 +13,7 @@ pub struct Device {
     pub last_seen: String,
     pub is_monitored: i64,
     pub is_randomized_mac: i64,
+    pub is_custom_name: i64,
     pub notes: Option<String>,
 }
 

@@ -11,6 +11,7 @@ import {
   DeviceReportRow,
   RulesOverviewResponse,
   api,
+  formatBytes,
   formatDateTime,
   getCategoryMeta,
 } from '../lib/api';
@@ -678,43 +679,89 @@ export const Aturan: React.FC<{ onSettingsUpdated?: () => void }> = ({
                 </div>
               </form>
 
-              <form
-                onSubmit={changePassword}
-                className="space-y-4 self-start rounded-xl border border-slate-800 bg-slate-900/70 p-5"
-              >
-                <h3 className="text-sm font-semibold text-white">Ganti Password Admin</h3>
-                <div>
-                  <label className="mb-1 block text-xs text-slate-400">
-                    Password Saat Ini
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    value={curPw}
-                    onChange={(e) => setCurPw(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-white"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs text-slate-400">
-                    Password Baru (min. 8 karakter)
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
-                    value={newPw}
-                    onChange={(e) => setNewPw(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-white"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-700"
+              <div className="space-y-6 self-start">
+                <form
+                  onSubmit={changePassword}
+                  className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/70 p-5"
                 >
-                  Perbarui Password
-                </button>
-              </form>
+                  <h3 className="text-sm font-semibold text-white">Ganti Password Admin</h3>
+                  <div>
+                    <label className="mb-1 block text-xs text-slate-400">
+                      Password Saat Ini
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      value={curPw}
+                      onChange={(e) => setCurPw(e.target.value)}
+                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-slate-400">
+                      Password Baru (min. 8 karakter)
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      value={newPw}
+                      onChange={(e) => setNewPw(e.target.value)}
+                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-white"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-700"
+                  >
+                    Perbarui Password
+                  </button>
+                </form>
+
+                <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/70 p-5">
+                  <h3 className="text-sm font-semibold text-white">
+                    Pembersihan Log Semua Perangkat
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Hapus log DNS lama sekaligus untuk menghemat penyimpanan dan menjaga performa server.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!window.confirm('Hapus semua log DNS lebih lama dari 30 hari?')) return;
+                        const res = await api.clearAllHistory({ older_than_days: 30, include_alerts: false });
+                        showMsg(`Dihapus ${res.deleted_events} log (>30 hari). DB: ${formatBytes(res.db_size_bytes)}.`);
+                      }}
+                      className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-700"
+                    >
+                      Hapus Log &gt; 30 Hari
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!window.confirm('Hapus semua log DNS lebih lama dari 7 hari?')) return;
+                        const res = await api.clearAllHistory({ older_than_days: 7, include_alerts: false });
+                        showMsg(`Dihapus ${res.deleted_events} log (>7 hari). DB: ${formatBytes(res.db_size_bytes)}.`);
+                      }}
+                      className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-200 hover:bg-amber-500/20"
+                    >
+                      Hapus Log &gt; 7 Hari
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!window.confirm('Hapus SEMUA log DNS dari semua perangkat?')) return;
+                        const res = await api.clearAllHistory({ include_alerts: false });
+                        showMsg(`Semua log dihapus (${res.deleted_events} baris). DB: ${formatBytes(res.db_size_bytes)}.`);
+                      }}
+                      className="rounded-lg border border-red-500/40 bg-red-500/15 px-3 py-1.5 text-xs text-red-200 hover:bg-red-500/25"
+                    >
+                      Hapus Semua Log DNS
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </>

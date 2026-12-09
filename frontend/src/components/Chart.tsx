@@ -64,9 +64,15 @@ export const HourlyChart: React.FC<HourlyChartProps> = ({ data, height = 180 }) 
 
 interface CategoryBarChartProps {
   data: CategoryStat[];
+  selectedCategory?: string;
+  onSelectCategory?: (category: string) => void;
 }
 
-export const CategoryChart: React.FC<CategoryBarChartProps> = ({ data }) => {
+export const CategoryChart: React.FC<CategoryBarChartProps> = ({
+  data,
+  selectedCategory,
+  onSelectCategory,
+}) => {
   const total = Math.max(
     1,
     data.reduce((acc, item) => acc + item.count, 0),
@@ -75,16 +81,46 @@ export const CategoryChart: React.FC<CategoryBarChartProps> = ({ data }) => {
   if (data.length === 0) {
     return (
       <p className="py-8 text-center text-sm text-slate-500">
-        Belum ada data kategori hari ini.
+        Belum ada data kategori pada rentang ini.
       </p>
     );
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {data.map((item) => {
         const meta = getCategoryMeta(item.category);
         const pct = Math.round((item.count / total) * 100);
+        const isSelected = selectedCategory === item.category;
+
+        if (onSelectCategory) {
+          return (
+            <button
+              key={item.category}
+              type="button"
+              onClick={() => onSelectCategory(item.category)}
+              className={`block w-full space-y-1 rounded-lg border px-2.5 py-2 text-left transition ${
+                isSelected
+                  ? 'border-sky-500/70 bg-sky-500/10'
+                  : 'border-transparent hover:border-slate-700 hover:bg-slate-800/60'
+              }`}
+            >
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-slate-100">{meta.label}</span>
+                <span className="text-slate-400">
+                  {item.count.toLocaleString('id-ID')} ({pct}%)
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{ width: `${Math.max(2, pct)}%`, backgroundColor: meta.barColor }}
+                />
+              </div>
+            </button>
+          );
+        }
+
         return (
           <div key={item.category} className="space-y-1">
             <div className="flex items-center justify-between text-xs">
@@ -102,6 +138,11 @@ export const CategoryChart: React.FC<CategoryBarChartProps> = ({ data }) => {
           </div>
         );
       })}
+      {onSelectCategory && (
+        <p className="pt-1 text-[11px] text-slate-500">
+          Klik kategori untuk langsung melihat riwayat terbarunya.
+        </p>
+      )}
     </div>
   );
 };

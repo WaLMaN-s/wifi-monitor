@@ -175,9 +175,10 @@ pub async fn emit_new_device_alert(
         return;
     }
     let mac_str = device.mac.as_deref().unwrap_or("-");
+    let dev_label = devices::display_name(device);
     let msg = format!(
-        "Perangkat baru terhubung (Belum diberi nama): IP {} (MAC {}). Beri nama di halaman Perangkat.",
-        device.last_ip, mac_str
+        "Perangkat baru terhubung: {} — IP {} (MAC {}). Anda bisa mengganti namanya di halaman Perangkat.",
+        dev_label, device.last_ip, mac_str
     );
     emit_misc_alert(
         state,

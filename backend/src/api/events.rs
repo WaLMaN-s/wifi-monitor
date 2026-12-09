@@ -1,7 +1,11 @@
 use crate::{
-    db::events::{self, EventFilter},
+    api::devices::{ClearHistoryQuery, ClearHistoryResponse},
+    db::{
+        alerts, devices,
+        events::{self, EventFilter},
+    },
     error::AppResult,
-    state::AppState,
+    state::{AppState, WsMessage},
 };
 use axum::{
     extract::{Query, State},
@@ -44,4 +48,27 @@ pub async fn list(
 
     let (items, total) = events::query_events(&state.db, &filter).await?;
     Ok(Json(EventsPageResponse { items, total }))
+}
+
+pub async fn clear_history(
+    State(state): State<AppState>,
+    Query(q): Query<ClearHistoryQuery>,
+) -> AppResult<Json<ClearHistoryResponse>> {
+    let include_alerts = q.include_alerts.unwrap_or(false);
+    let (deleted_events, deleted_alerts) =
+        devices::clear_all_history(&state.db, q.older_than_days, include_alerts).await?;
+
+    if deleted_alerts > 0 {
+        if let Ok(cnt) = alerts::unread_count(&state.db).await {
+            state.broadcast(WsMessage::UnreadCount(cnt));
+        }
+    }
+
+    let db_size_bytes = devices::db_size_bytes(&state.config.database_url);
+    Ok(Json(ClearHistoryResponse {
+        ok: true,
+        deleted_events,
+        deleted_alerts,
+        db_size_bytes,
+    }))
 }

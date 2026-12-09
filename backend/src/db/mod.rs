@@ -62,19 +62,21 @@ mod tests {
             .expect("init memory sqlite");
 
         let t1 = Utc::now().to_rfc3339();
-        // 1. Device starts as IP-only, then upgrades cleanly when MAC arrives
+        // 1. Device starts as IP-only, then upgrades cleanly when MAC + brand arrives
         let (dev1, is_new1) =
-            devices::upsert_device_from_query(&pool, "192.168.2.50", None, None, &t1)
+            devices::upsert_device_from_query(&pool, "192.168.2.50", None, None, None, &t1)
                 .await
                 .unwrap();
         assert!(is_new1);
         assert_eq!(dev1.identifier, "ip:192.168.2.50");
+        assert_eq!(dev1.is_custom_name, 0);
 
         let (dev2, is_new2) = devices::upsert_device_from_query(
             &pool,
             "192.168.2.50",
             Some("da:a1:19:12:34:56"),
-            Some("Galaxy-A54"),
+            Some("Galaxy-A54 (HP Samsung)"),
+            Some("Samsung Electronics"),
             &t1,
         )
         .await
@@ -82,6 +84,34 @@ mod tests {
         assert!(!is_new2);
         assert_eq!(dev1.id, dev2.id);
         assert_eq!(dev2.is_randomized_mac, 1);
+        assert_eq!(dev2.name.as_deref(), Some("Galaxy-A54 (HP Samsung)"));
+        assert_eq!(dev2.is_custom_name, 0);
+
+        // Manual rename locks is_custom_name = 1 so auto-detection won't overwrite it
+        let renamed = devices::update_device(
+            &pool,
+            dev2.id,
+            Some(Some("HP Adik".to_string())),
+            None,
+            None,
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(renamed.name.as_deref(), Some("HP Adik"));
+        assert_eq!(renamed.is_custom_name, 1);
+
+        let (dev_after, _) = devices::upsert_device_from_query(
+            &pool,
+            "192.168.2.50",
+            Some("da:a1:19:12:34:56"),
+            Some("HP Lain"),
+            Some("Other"),
+            &t1,
+        )
+        .await
+        .unwrap();
+        assert_eq!(dev_after.name.as_deref(), Some("HP Adik"));
 
         // 2. Rapid repeated DNS queries collapse into one row (FR-03)
         let (ev1, ins1) = events::record_dns_event(
@@ -150,5 +180,33 @@ mod tests {
         assert!(!a_new2);
         assert_eq!(al2.id, al1.id);
         assert_eq!(al2.hit_count, 2);
+
+        // 4. Range analytics (1d, 7d, 30d) + clear device history + delete device
+        let r7 = devices::get_device_analytics_range(&pool, dev2.id, 7, Some("bad"), None)
+            .await
+            .unwrap();
+        assert_eq!(r7.hourly.len(), 7);
+        assert_eq!(r7.total_queries, 2);
+        assert_eq!(r7.top_domains.len(), 1);
+
+        let r30 = devices::get_device_analytics_range(&pool, dev2.id, 30, None, None)
+            .await
+            .unwrap();
+        assert_eq!(r30.hourly.len(), 30);
+
+        let (del_ev, del_al) = devices::clear_device_history(&pool, dev2.id, None, true)
+            .await
+            .unwrap();
+        assert_eq!(del_ev, 1);
+        assert_eq!(del_al, 1);
+
+        let after = devices::get_device_analytics_range(&pool, dev2.id, 30, None, None)
+            .await
+            .unwrap();
+        assert_eq!(after.total_queries, 0);
+        assert_eq!(after.stored_rows, 0);
+
+        assert!(devices::delete_device(&pool, dev2.id).await.unwrap());
+        assert!(devices::get_device_by_id(&pool, dev2.id).await.unwrap().is_none());
     }
 }

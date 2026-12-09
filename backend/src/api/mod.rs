@@ -27,8 +27,15 @@ pub fn build_router(state: AppState) -> Router {
         .route("/stats/report", get(stats::report))
         .route("/stats/export.csv", get(stats::export_csv))
         .route("/devices", get(devices::list))
-        .route("/devices/{id}", get(devices::get_one).patch(devices::update))
+        .route(
+            "/devices/{id}",
+            get(devices::get_one)
+                .patch(devices::update)
+                .delete(devices::delete_one),
+        )
+        .route("/devices/{id}/history", delete(devices::clear_history))
         .route("/events", get(events::list))
+        .route("/events/history", delete(events::clear_history))
         .route("/alerts", get(alerts::list))
         .route("/alerts/read-all", post(alerts::mark_all_read))
         .route("/alerts/{id}/read", post(alerts::mark_read))

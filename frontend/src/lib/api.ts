@@ -9,6 +9,7 @@ export interface Device {
   last_seen: string;
   is_monitored: number;
   is_randomized_mac: number;
+  is_custom_name: number;
   notes: string | null;
 }
 
@@ -98,10 +99,21 @@ export interface DeviceDetailResponse {
   device: Device;
   display_name: string;
   is_online: boolean;
+  days: number;
+  total_queries: number;
+  stored_rows: number;
+  db_size_bytes: number;
   hourly: HourlyStat[];
   categories: CategoryStat[];
   top_domains: TopDomainStat[];
   recent_alerts: AlertWithDevice[];
+}
+
+export interface ClearHistoryResponse {
+  ok: boolean;
+  deleted_events: number;
+  deleted_alerts: number;
+  db_size_bytes: number;
 }
 
 export interface CategoryRule {
@@ -206,6 +218,13 @@ export function getCategoryMeta(cat: string) {
   return CATEGORY_META[cat] ?? CATEGORY_META.lainnya;
 }
 
+export function formatBytes(bytes: number): string {
+  if (!bytes || bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
 export function formatTime(iso: string | null | undefined): string {
   if (!iso) return '-';
   const d = new Date(iso);
@@ -288,7 +307,17 @@ export const api = {
     ),
 
   devices: () => request<DeviceSummary[]>('/api/devices'),
-  deviceDetail: (id: number) => request<DeviceDetailResponse>(`/api/devices/${id}`),
+  deviceDetail: (
+    id: number,
+    params?: { days?: number; search?: string; category?: string },
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.days) qs.set('days', String(params.days));
+    if (params?.search?.trim()) qs.set('search', params.search.trim());
+    if (params?.category && params.category !== 'all') qs.set('category', params.category);
+    const query = qs.toString();
+    return request<DeviceDetailResponse>(`/api/devices/${id}${query ? `?${query}` : ''}`);
+  },
   updateDevice: (
     id: number,
     data: { name?: string; is_monitored?: boolean; notes?: string },
@@ -297,6 +326,41 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),
+  clearDeviceHistory: (
+    id: number,
+    params?: { older_than_days?: number; include_alerts?: boolean },
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.older_than_days !== undefined && params.older_than_days > 0) {
+      qs.set('older_than_days', String(params.older_than_days));
+    }
+    if (params?.include_alerts !== undefined) {
+      qs.set('include_alerts', String(params.include_alerts));
+    }
+    const query = qs.toString();
+    return request<ClearHistoryResponse>(
+      `/api/devices/${id}/history${query ? `?${query}` : ''}`,
+      { method: 'DELETE' },
+    );
+  },
+  deleteDevice: (id: number) =>
+    request<{ ok: boolean; db_size_bytes: number }>(`/api/devices/${id}`, {
+      method: 'DELETE',
+    }),
+  clearAllHistory: (params?: { older_than_days?: number; include_alerts?: boolean }) => {
+    const qs = new URLSearchParams();
+    if (params?.older_than_days !== undefined && params.older_than_days > 0) {
+      qs.set('older_than_days', String(params.older_than_days));
+    }
+    if (params?.include_alerts !== undefined) {
+      qs.set('include_alerts', String(params.include_alerts));
+    }
+    const query = qs.toString();
+    return request<ClearHistoryResponse>(
+      `/api/events/history${query ? `?${query}` : ''}`,
+      { method: 'DELETE' },
+    );
+  },
 
   events: (params: {
     device_id?: number;

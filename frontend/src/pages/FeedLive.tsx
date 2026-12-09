@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle2, Download, Pause, Play, Search } from 'lucide-react';
+import { Check, CheckCircle2, Copy, Download, Pause, Play, Search } from 'lucide-react';
 import {
   CATEGORY_META,
   DeviceSummary,
@@ -23,6 +23,7 @@ export const FeedLive: React.FC = () => {
   const [status, setStatus] = useState<string>('all');
   const [search, setSearch] = useState<string>('');
   const [loading, setLoading] = useState(true);
+  const [copiedId, setCopiedId] = useState<number | null>(null);
 
   const loadEvents = useCallback(async () => {
     setLoading(true);
@@ -88,6 +89,38 @@ export const FeedLive: React.FC = () => {
       note: 'Ditandai aman dari Feed Live',
     });
     loadEvents();
+  };
+
+  const handleCopyDomain = async (domain: string, rowId: number) => {
+    let copied = false;
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(domain);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+    if (!copied) {
+      const textarea = document.createElement('textarea');
+      textarea.value = domain;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        copied = document.execCommand('copy');
+      } finally {
+        textarea.remove();
+      }
+    }
+    if (copied) {
+      setCopiedId(rowId);
+      window.setTimeout(() => {
+        setCopiedId((cur) => (cur === rowId ? null : cur));
+      }, 1500);
+    }
   };
 
   const handleExport = () => {
@@ -232,13 +265,34 @@ export const FeedLive: React.FC = () => {
                         </button>
                         <div className="text-[11px] text-slate-500">{ev.client_ip}</div>
                       </td>
-                      <td className="max-w-xs truncate px-4 py-2.5 font-mono text-xs text-slate-100">
-                        {ev.domain}{' '}
-                        {ev.hit_count > 1 && (
-                          <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
-                            {ev.hit_count}x
+                      <td className="max-w-xs px-4 py-2.5 font-mono text-xs text-slate-100">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate" title={ev.domain}>
+                            {ev.domain}
                           </span>
-                        )}
+                          {ev.hit_count > 1 && (
+                            <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
+                              {ev.hit_count}x
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleCopyDomain(ev.domain, ev.id)}
+                            title={copiedId === ev.id ? 'Domain tersalin' : 'Salin domain'}
+                            aria-label={`Salin domain ${ev.domain}`}
+                            className={`shrink-0 rounded p-1 transition ${
+                              copiedId === ev.id
+                                ? 'bg-emerald-500/20 text-emerald-300'
+                                : 'text-slate-400 hover:bg-slate-800 hover:text-sky-300'
+                            }`}
+                          >
+                            {copiedId === ev.id ? (
+                              <Check className="h-3.5 w-3.5" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                        </div>
                       </td>
                       <td className="px-4 py-2.5">
                         <div className="flex flex-wrap items-center gap-1">

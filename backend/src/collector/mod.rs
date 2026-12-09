@@ -1,3 +1,5 @@
+pub mod oui;
+
 use crate::{
     adguard::QueryLogItem,
     alerts,
@@ -9,6 +11,7 @@ use chrono::{DateTime, Utc};
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     fs,
+    sync::Arc,
     time::{Duration, Instant},
 };
 use tokio::sync::mpsc;
@@ -23,6 +26,7 @@ pub fn spawn_collector_and_processor(
     state: AppState,
     tg_tx: mpsc::Sender<AlertWithDevice>,
 ) {
+    let oui_db = Arc::new(oui::OuiDatabase::load_default());
     let (raw_tx, raw_rx) = mpsc::channel::<RawDnsQuery>(1024);
 
     let collector_state = state.clone();
@@ -32,7 +36,12 @@ pub fn spawn_collector_and_processor(
     });
 
     tokio::spawn(async move {
-        run_processor_loop(state, raw_rx, tg_tx).await;
+        if let Ok(cnt) = devices::backfill_vendors_from_oui(&state.db, &oui_db).await {
+            if cnt > 0 {
+                tracing::info!(updated = cnt, "Backfill merek/vendor perangkat dari OUI selesai");
+            }
+        }
+        run_processor_loop(state, raw_rx, tg_tx, oui_db).await;
     });
 }
 
@@ -179,13 +188,33 @@ async fn run_processor_loop(
     state: AppState,
     mut raw_rx: mpsc::Receiver<RawDnsQuery>,
     tg_tx: mpsc::Sender<AlertWithDevice>,
+    oui_db: Arc<oui::OuiDatabase>,
 ) {
     while let Some(q) = raw_rx.recv().await {
+        let oui_match = q.mac.as_deref().and_then(|m| oui_db.lookup(m));
+        let dns_brand = oui::detect_brand_from_domain(&q.domain);
+        let best_brand = oui_match
+            .as_ref()
+            .map(|(friendly, _)| friendly.as_str())
+            .or(dns_brand);
+        let auto_name = oui::compose_auto_name(q.hint_name.as_deref(), best_brand);
+        let vendor_str = oui_match
+            .map(|(_, org)| org)
+            .or_else(|| dns_brand.map(|b| format!("Deteksi DNS: {}", b)))
+            .or_else(|| {
+                q.hint_name
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty() && *s != q.client_ip)
+                    .map(|h| format!("Hostname: {}", h))
+            });
+
         let Ok((device, is_new)) = devices::upsert_device_from_query(
             &state.db,
             &q.client_ip,
             q.mac.as_deref(),
-            q.hint_name.as_deref(),
+            auto_name.as_deref(),
+            vendor_str.as_deref(),
             &q.timestamp,
         )
         .await

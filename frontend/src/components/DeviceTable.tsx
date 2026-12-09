@@ -4,7 +4,7 @@ import { DeviceSummary, formatDateTime, getCategoryMeta } from '../lib/api';
 
 interface DeviceTableProps {
   devices: DeviceSummary[];
-  onOpenDevice: (id: number) => void;
+  onOpenDevice: (id: number, category?: string) => void;
   onRenameDevice: (id: number, newName: string) => Promise<void>;
 }
 
@@ -112,6 +112,14 @@ export const DeviceTable: React.FC<DeviceTableProps> = ({
                             >
                               {dev.display_name}
                             </span>
+                            {dev.is_named && dev.is_custom_name === 0 && (
+                              <span
+                                title="Nama merek terdeteksi otomatis; klik Rename untuk mengubah"
+                                className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-medium text-sky-300"
+                              >
+                                Otomatis
+                              </span>
+                            )}
                             {dev.is_randomized_mac === 1 && (
                               <span
                                 title="Perangkat menggunakan MAC acak"
@@ -159,12 +167,18 @@ export const DeviceTable: React.FC<DeviceTableProps> = ({
                     {dev.query_count_today.toLocaleString('id-ID')}
                   </td>
                   <td className="px-4 py-3">
-                    {catMeta ? (
-                      <span
-                        className={`rounded border px-2 py-0.5 text-xs ${catMeta.badgeClass}`}
+                    {catMeta && dev.top_category ? (
+                      <button
+                        type="button"
+                        title={`Lihat riwayat ${catMeta.label} perangkat ini`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenDevice(dev.id, dev.top_category!);
+                        }}
+                        className={`rounded border px-2 py-0.5 text-xs transition hover:brightness-125 ${catMeta.badgeClass}`}
                       >
                         {catMeta.label}
-                      </span>
+                      </button>
                     ) : (
                       <span className="text-xs text-slate-500">-</span>
                     )}
@@ -178,7 +192,7 @@ export const DeviceTable: React.FC<DeviceTableProps> = ({
                       className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-700"
                     >
                       <Edit2 className="h-3 w-3" />
-                      Beri Nama
+                      {dev.is_custom_name === 1 ? 'Rename' : 'Beri Nama'}
                     </button>
                   </td>
                 </tr>
