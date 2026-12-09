@@ -22,6 +22,7 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
+      network: host
     container_name: wifi-monitor-backend
     restart: unless-stopped
     network_mode: host

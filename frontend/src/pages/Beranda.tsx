@@ -9,7 +9,9 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { CategoryChart, HourlyChart } from '../components/Chart';
+import { WifiStatusCard } from '../components/WifiStatusCard';
 import {
+  NetworkStatusResponse,
   OverviewResponse,
   api,
   formatDateTime,
@@ -17,11 +19,31 @@ import {
 } from '../lib/api';
 import { wsClient } from '../lib/ws';
 
-export const Beranda: React.FC = () => {
+interface BerandaProps {
+  networkStatus: NetworkStatusResponse | null;
+  onNetworkStatusUpdated: (next: NetworkStatusResponse) => void;
+}
+
+export const Beranda: React.FC<BerandaProps> = ({
+  networkStatus,
+  onNetworkStatusUpdated,
+}) => {
   const navigate = useNavigate();
   const [data, setData] = useState<OverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [netLoading, setNetLoading] = useState(!networkStatus);
   const [error, setError] = useState<string | null>(null);
+
+  const loadNetwork = useCallback(async () => {
+    try {
+      const res = await api.networkStatus();
+      onNetworkStatusUpdated(res);
+    } catch {
+      // abaikan agar beranda tetap tampil
+    } finally {
+      setNetLoading(false);
+    }
+  }, [onNetworkStatusUpdated]);
 
   const load = useCallback(async () => {
     try {
@@ -37,7 +59,9 @@ export const Beranda: React.FC = () => {
 
   useEffect(() => {
     load();
+    loadNetwork();
     const timer = window.setInterval(load, 15000);
+    const netTimer = window.setInterval(loadNetwork, 5000);
     const unsub = wsClient.subscribe((msg) => {
       if (msg.type === 'alert_created' || msg.type === 'alert_updated') {
         load();
@@ -45,9 +69,10 @@ export const Beranda: React.FC = () => {
     });
     return () => {
       window.clearInterval(timer);
+      window.clearInterval(netTimer);
       unsub();
     };
-  }, [load]);
+  }, [load, loadNetwork]);
 
   const markSafe = async (domain: string) => {
     await api.addDomainRule({
@@ -76,13 +101,23 @@ export const Beranda: React.FC = () => {
           </p>
         </div>
         <button
-          onClick={load}
+          onClick={() => {
+            load();
+            loadNetwork();
+          }}
           className="inline-flex items-center gap-1.5 rounded-md border border-[#d0d7de] bg-white px-3 py-1.5 text-xs font-medium text-[#1f2328] hover:bg-[#f6f8fa]"
         >
           <RefreshCw className="h-3.5 w-3.5 text-[#59636e]" />
           Muat Ulang
         </button>
       </div>
+
+      <WifiStatusCard
+        status={networkStatus}
+        loading={netLoading}
+        onUpdated={onNetworkStatusUpdated}
+        onRefresh={loadNetwork}
+      />
 
       {error && (
         <div className="rounded-md border border-[#ff818266] bg-[#ffebe9] p-3.5 text-sm text-[#cf222e]">

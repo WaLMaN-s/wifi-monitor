@@ -12,6 +12,16 @@ pub struct AdGuardStatus {
     pub dns_port: u16,
 }
 
+#[derive(Debug, Clone, Deserialize, Serialize, Default)]
+pub struct AdGuardStats {
+    #[serde(default)]
+    pub num_dns_queries: u64,
+    #[serde(default)]
+    pub num_blocked_filtering: u64,
+    #[serde(default)]
+    pub avg_processing_time: f64,
+}
+
 #[derive(Debug, Clone, Deserialize, Default)]
 pub struct QueryLogResponse {
     #[serde(default)]

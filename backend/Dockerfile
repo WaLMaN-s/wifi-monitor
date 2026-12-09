@@ -25,8 +25,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
     ieee-data \
+    iproute2 \
+    iputils-ping \
     sqlite3 \
     tzdata \
+    wireless-tools \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
