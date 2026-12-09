@@ -1,11 +1,22 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, CheckCircle2, Copy, Download, Pause, Play, Search } from 'lucide-react';
+import {
+  Check,
+  CheckCircle2,
+  Copy,
+  Download,
+  Pause,
+  Play,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import {
   CATEGORY_META,
   DeviceSummary,
   DnsEventWithDevice,
   api,
+  copyToClipboard,
+  formatBytes,
   formatTime,
   getCategoryMeta,
 } from '../lib/api';
@@ -24,6 +35,17 @@ export const FeedLive: React.FC = () => {
   const [search, setSearch] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [clearing, setClearing] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const loadDevices = useCallback(async () => {
+    try {
+      const list = await api.devices();
+      setDevices(list);
+    } catch {
+      // abaikan
+    }
+  }, []);
 
   const loadEvents = useCallback(async () => {
     setLoading(true);
@@ -33,6 +55,7 @@ export const FeedLive: React.FC = () => {
         category,
         status,
         search: search.trim() || undefined,
+        monitored_only: deviceId === 'all',
         limit: 120,
       });
       setEvents(res.items);
@@ -43,8 +66,8 @@ export const FeedLive: React.FC = () => {
   }, [deviceId, category, status, search]);
 
   useEffect(() => {
-    api.devices().then(setDevices).catch(() => {});
-  }, []);
+    loadDevices();
+  }, [loadDevices]);
 
   useEffect(() => {
     const t = window.setTimeout(loadEvents, 180);
@@ -57,6 +80,10 @@ export const FeedLive: React.FC = () => {
       const ev = msg.payload;
 
       if (deviceId !== 'all' && ev.device_id !== Number(deviceId)) return;
+      if (deviceId === 'all') {
+        const target = devices.find((d) => d.id === ev.device_id);
+        if (target && target.is_monitored === 0) return;
+      }
       if (category !== 'all' && ev.category !== category) return;
       if (status !== 'all' && ev.status !== status) return;
       if (
@@ -80,7 +107,36 @@ export const FeedLive: React.FC = () => {
       setTotal((t) => t + 1);
     });
     return unsub;
-  }, [paused, deviceId, category, status, search]);
+  }, [paused, deviceId, category, status, search, devices]);
+
+  const showToastMsg = (msg: string) => {
+    setFeedback(msg);
+    window.setTimeout(() => setFeedback(null), 4000);
+  };
+
+  const handleClearHistory = async () => {
+    const selectedDev =
+      deviceId !== 'all' ? devices.find((d) => d.id === Number(deviceId)) : undefined;
+    const confirmText = selectedDev
+      ? `Hapus semua history DNS untuk target "${selectedDev.display_name}"?`
+      : 'Hapus SEMUA history DNS di Feed Live untuk seluruh perangkat?';
+    if (!window.confirm(confirmText)) return;
+
+    setClearing(true);
+    try {
+      const res = selectedDev
+        ? await api.clearDeviceHistory(selectedDev.id, { include_alerts: false })
+        : await api.clearAllHistory({ include_alerts: false });
+      showToastMsg(
+        `Berhasil menghapus ${res.deleted_events} log DNS. Ukuran DB: ${formatBytes(res.db_size_bytes)}.`,
+      );
+      await Promise.all([loadEvents(), loadDevices()]);
+    } catch (err) {
+      showToastMsg(err instanceof Error ? err.message : 'Gagal menghapus history');
+    } finally {
+      setClearing(false);
+    }
+  };
 
   const handleWhitelist = async (domain: string) => {
     await api.addDomainRule({
@@ -92,29 +148,7 @@ export const FeedLive: React.FC = () => {
   };
 
   const handleCopyDomain = async (domain: string, rowId: number) => {
-    let copied = false;
-    if (navigator.clipboard && window.isSecureContext) {
-      try {
-        await navigator.clipboard.writeText(domain);
-        copied = true;
-      } catch {
-        copied = false;
-      }
-    }
-    if (!copied) {
-      const textarea = document.createElement('textarea');
-      textarea.value = domain;
-      textarea.setAttribute('readonly', '');
-      textarea.style.position = 'fixed';
-      textarea.style.opacity = '0';
-      document.body.appendChild(textarea);
-      textarea.select();
-      try {
-        copied = document.execCommand('copy');
-      } finally {
-        textarea.remove();
-      }
-    }
+    const copied = await copyToClipboard(domain);
     if (copied) {
       setCopiedId(rowId);
       window.setTimeout(() => {
@@ -132,13 +166,23 @@ export const FeedLive: React.FC = () => {
     });
   };
 
+  const activeTargetCount = devices.filter((d) => d.is_monitored === 1).length;
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-white">Feed Live DNS</h2>
           <p className="text-xs text-slate-400">
-            Aliran query domain real-time ({total.toLocaleString('id-ID')} catatan cocok)
+            Aliran query domain real-time ({total.toLocaleString('id-ID')} catatan cocok •{' '}
+            <button
+              type="button"
+              onClick={() => navigate('/perangkat')}
+              className="text-sky-400 hover:underline"
+            >
+              {activeTargetCount}/{devices.length} target ON (atur di Perangkat)
+            </button>
+            )
           </p>
         </div>
 
@@ -162,8 +206,23 @@ export const FeedLive: React.FC = () => {
             <Download className="h-3.5 w-3.5" />
             Ekspor CSV
           </button>
+
+          <button
+            onClick={handleClearHistory}
+            disabled={clearing}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/15 px-3 py-1.5 text-xs font-medium text-red-200 hover:bg-red-500/25 disabled:opacity-50"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            {deviceId === 'all' ? 'Hapus History' : 'Hapus History Target'}
+          </button>
         </div>
       </div>
+
+      {feedback && (
+        <div className="rounded-lg border border-sky-500/40 bg-sky-500/10 px-3.5 py-2 text-xs text-sky-200">
+          {feedback}
+        </div>
+      )}
 
       {/* Filters */}
       <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-slate-800 bg-slate-900/70 p-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -183,10 +242,10 @@ export const FeedLive: React.FC = () => {
           onChange={(e) => setDeviceId(e.target.value)}
           className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-white outline-none focus:border-sky-500"
         >
-          <option value="all">Semua Perangkat</option>
+          <option value="all">Semua Target Aktif (ON)</option>
           {devices.map((d) => (
             <option key={d.id} value={d.id}>
-              {d.display_name} ({d.last_ip})
+              {d.display_name} ({d.last_ip}) {d.is_monitored === 0 ? '[OFF]' : ''}
             </option>
           ))}
         </select>
@@ -239,7 +298,7 @@ export const FeedLive: React.FC = () => {
               ) : events.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-10 text-center text-slate-500">
-                    Belum ada query DNS yang cocok dengan filter.
+                    Belum ada query DNS yang cocok dengan filter atau target aktif.
                   </td>
                 </tr>
               ) : (

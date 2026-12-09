@@ -6,12 +6,16 @@ interface DeviceTableProps {
   devices: DeviceSummary[];
   onOpenDevice: (id: number, category?: string) => void;
   onRenameDevice: (id: number, newName: string) => Promise<void>;
+  onToggleMonitor?: (id: number, nextState: boolean) => Promise<void>;
+  togglingId?: number | null;
 }
 
 export const DeviceTable: React.FC<DeviceTableProps> = ({
   devices,
   onOpenDevice,
   onRenameDevice,
+  onToggleMonitor,
+  togglingId,
 }) => {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draftName, setDraftName] = useState('');
@@ -52,6 +56,7 @@ export const DeviceTable: React.FC<DeviceTableProps> = ({
               <th className="px-4 py-3">Perangkat</th>
               <th className="px-4 py-3">IP & MAC</th>
               <th className="px-4 py-3">Status</th>
+              {onToggleMonitor && <th className="px-4 py-3">Pantau</th>}
               <th className="px-4 py-3">Query Hari Ini</th>
               <th className="px-4 py-3">Kategori Teratas</th>
               <th className="px-4 py-3">Terakhir Aktif</th>
@@ -163,6 +168,32 @@ export const DeviceTable: React.FC<DeviceTableProps> = ({
                       {dev.is_online ? 'Online' : 'Offline'}
                     </span>
                   </td>
+                  {onToggleMonitor && (
+                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        disabled={togglingId === dev.id || togglingId === -1}
+                        onClick={() => onToggleMonitor(dev.id, dev.is_monitored === 0)}
+                        title={
+                          dev.is_monitored === 1
+                            ? 'Klik untuk mematikan pantauan target ini'
+                            : 'Klik untuk mengaktifkan pantauan target ini'
+                        }
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition disabled:opacity-50 ${
+                          dev.is_monitored === 1
+                            ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                            : 'border-slate-700 bg-slate-950 text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                        }`}
+                      >
+                        <span
+                          className={`h-2 w-2 rounded-full ${
+                            dev.is_monitored === 1 ? 'bg-emerald-400' : 'bg-slate-600'
+                          }`}
+                        />
+                        {dev.is_monitored === 1 ? 'ON' : 'OFF'}
+                      </button>
+                    </td>
+                  )}
                   <td className="px-4 py-3 text-slate-200">
                     {dev.query_count_today.toLocaleString('id-ID')}
                   </td>

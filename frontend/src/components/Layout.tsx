@@ -57,7 +57,7 @@ export const Layout: React.FC<LayoutProps> = ({
   return (
     <div className="flex min-h-screen bg-slate-950 text-slate-100">
       {/* Sidebar Desktop */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-800/90 bg-slate-900/60 md:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-slate-800/90 bg-slate-900/60 md:flex">
         <div className="flex items-center gap-2.5 border-b border-slate-800 px-5 py-4">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/20 text-sky-400">
             <Shield className="h-5 w-5" />
@@ -68,7 +68,7 @@ export const Layout: React.FC<LayoutProps> = ({
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1 p-3">
+        <nav className="flex-1 space-y-1 overflow-y-auto p-3">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             return (

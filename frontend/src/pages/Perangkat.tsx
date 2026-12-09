@@ -4,6 +4,8 @@ import {
   AlertTriangle,
   ArrowLeft,
   Calendar,
+  Check,
+  Copy,
   Download,
   HardDrive,
   Save,
@@ -17,6 +19,7 @@ import {
   DeviceDetailResponse,
   DeviceSummary,
   api,
+  copyToClipboard,
   formatBytes,
   formatDateTime,
   getCategoryMeta,
@@ -45,6 +48,7 @@ const DeviceListView: React.FC<{ onSelect: (id: number, category?: string) => vo
   const [devices, setDevices] = useState<DeviceSummary[]>([]);
   const [filter, setFilter] = useState<'all' | 'unnamed' | 'randmac'>('all');
   const [loading, setLoading] = useState(true);
+  const [togglingId, setTogglingId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -66,6 +70,33 @@ const DeviceListView: React.FC<{ onSelect: (id: number, category?: string) => vo
     await load();
   };
 
+  const handleToggleMonitor = async (id: number, nextState: boolean) => {
+    setTogglingId(id);
+    try {
+      await api.updateDevice(id, { is_monitored: nextState });
+      setDevices((prev) =>
+        prev.map((d) => (d.id === id ? { ...d, is_monitored: nextState ? 1 : 0 } : d)),
+      );
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const handleSetAllMonitor = async (enable: boolean) => {
+    setTogglingId(-1);
+    try {
+      await Promise.all(
+        devices
+          .filter((d) => (enable ? d.is_monitored === 0 : d.is_monitored === 1))
+          .map((d) => api.updateDevice(d.id, { is_monitored: enable })),
+      );
+      setDevices((prev) => prev.map((d) => ({ ...d, is_monitored: enable ? 1 : 0 })));
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const activeCount = devices.filter((d) => d.is_monitored === 1).length;
   const hasRandMac = devices.some((d) => d.is_randomized_mac === 1);
   const filtered = devices.filter((d) => {
     if (filter === 'unnamed') return !d.is_named || d.is_custom_name === 0;
@@ -79,28 +110,49 @@ const DeviceListView: React.FC<{ onSelect: (id: number, category?: string) => vo
         <div>
           <h2 className="text-xl font-bold text-white">Perangkat Jaringan</h2>
           <p className="text-xs text-slate-400">
-            Total {devices.length} perangkat dikenali (klik baris untuk riwayat 24 jam / 1 minggu / 1 bulan)
+            Total {devices.length} perangkat ({activeCount} target ON • klik baris untuk riwayat 24 jam / 1 minggu / 1 bulan)
           </p>
         </div>
 
-        <div className="flex gap-1.5 rounded-lg border border-slate-800 bg-slate-900 p-1 text-xs">
-          {[
-            { id: 'all', label: 'Semua' },
-            { id: 'unnamed', label: 'Otomatis / Belum Dinamai' },
-            { id: 'randmac', label: 'MAC Acak' },
-          ].map((tab) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 text-xs">
             <button
-              key={tab.id}
-              onClick={() => setFilter(tab.id as typeof filter)}
-              className={`rounded-md px-2.5 py-1 transition ${
-                filter === tab.id
-                  ? 'bg-sky-500/20 font-semibold text-sky-300'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
+              type="button"
+              disabled={togglingId !== null}
+              onClick={() => handleSetAllMonitor(true)}
+              className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 font-medium text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50"
             >
-              {tab.label}
+              Semua ON
             </button>
-          ))}
+            <button
+              type="button"
+              disabled={togglingId !== null}
+              onClick={() => handleSetAllMonitor(false)}
+              className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-medium text-slate-300 hover:bg-slate-800 disabled:opacity-50"
+            >
+              Semua OFF
+            </button>
+          </div>
+
+          <div className="flex gap-1.5 rounded-lg border border-slate-800 bg-slate-900 p-1 text-xs">
+            {[
+              { id: 'all', label: 'Semua' },
+              { id: 'unnamed', label: 'Otomatis / Belum Dinamai' },
+              { id: 'randmac', label: 'MAC Acak' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setFilter(tab.id as typeof filter)}
+                className={`rounded-md px-2.5 py-1 transition ${
+                  filter === tab.id
+                    ? 'bg-sky-500/20 font-semibold text-sky-300'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -123,6 +175,8 @@ const DeviceListView: React.FC<{ onSelect: (id: number, category?: string) => vo
           devices={filtered}
           onOpenDevice={onSelect}
           onRenameDevice={handleRename}
+          onToggleMonitor={handleToggleMonitor}
+          togglingId={togglingId}
         />
       )}
     </div>
@@ -158,6 +212,17 @@ const DeviceDetailView: React.FC<{ deviceId: number; onBack: () => void }> = ({
   const [clearing, setClearing] = useState(false);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [initializedForm, setInitializedForm] = useState(false);
+  const [copiedDomainKey, setCopiedDomainKey] = useState<string | null>(null);
+
+  const handleCopyDomain = async (domain: string, key: string) => {
+    const ok = await copyToClipboard(domain);
+    if (ok) {
+      setCopiedDomainKey(key);
+      window.setTimeout(() => {
+        setCopiedDomainKey((cur) => (cur === key ? null : cur));
+      }, 1500);
+    }
+  };
 
   const load = useCallback(async () => {
     const res = await api.deviceDetail(deviceId, {
@@ -560,10 +625,33 @@ const DeviceDetailView: React.FC<{ deviceId: number; onBack: () => void }> = ({
               ) : (
                 detail.top_domains.map((item, idx) => {
                   const meta = getCategoryMeta(item.category);
+                  const rowKey = `${item.domain}-${idx}`;
+                  const isCopied = copiedDomainKey === rowKey;
                   return (
-                    <tr key={`${item.domain}-${idx}`} className="hover:bg-slate-800/40">
-                      <td className="px-4 py-2.5 font-mono text-xs text-slate-100">
-                        {item.domain}
+                    <tr key={rowKey} className="hover:bg-slate-800/40">
+                      <td className="max-w-xs px-4 py-2.5 font-mono text-xs text-slate-100">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate" title={item.domain}>
+                            {item.domain}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyDomain(item.domain, rowKey)}
+                            title={isCopied ? 'Domain tersalin' : 'Salin domain'}
+                            aria-label={`Salin domain ${item.domain}`}
+                            className={`shrink-0 rounded p-1 transition ${
+                              isCopied
+                                ? 'bg-emerald-500/20 text-emerald-300'
+                                : 'text-slate-400 hover:bg-slate-800 hover:text-sky-300'
+                            }`}
+                          >
+                            {isCopied ? (
+                              <Check className="h-3.5 w-3.5" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                        </div>
                       </td>
                       <td className="px-4 py-2.5">
                         <span className={`rounded border px-2 py-0.5 text-xs ${meta.badgeClass}`}>

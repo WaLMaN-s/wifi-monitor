@@ -21,6 +21,7 @@ pub struct EventsQuery {
     pub search: Option<String>,
     pub from: Option<String>,
     pub to: Option<String>,
+    pub monitored_only: Option<bool>,
     pub limit: Option<i64>,
     pub offset: Option<i64>,
 }
@@ -42,6 +43,7 @@ pub async fn list(
         search: q.search,
         from: q.from,
         to: q.to,
+        monitored_only: q.monitored_only.unwrap_or(false),
         limit: q.limit.unwrap_or(100),
         offset: q.offset.unwrap_or(0),
     };

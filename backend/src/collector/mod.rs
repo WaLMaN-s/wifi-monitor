@@ -228,6 +228,11 @@ async fn run_processor_loop(
         }
         alerts::maybe_emit_randomized_mac_alert(&state, &tg_tx, &device).await;
 
+        // Jika target dimatikan (OFF / is_monitored == 0), jangan simpan log DNS atau tampilkan di Feed Live
+        if device.is_monitored == 0 {
+            continue;
+        }
+
         let class_res = {
             let clf = state.classifier.read().await;
             clf.classify(&q.domain)

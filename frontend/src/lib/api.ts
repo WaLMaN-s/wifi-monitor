@@ -218,6 +218,29 @@ export function getCategoryMeta(cat: string) {
   return CATEGORY_META[cat] ?? CATEGORY_META.lainnya;
 }
 
+export async function copyToClipboard(text: string): Promise<boolean> {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // fallback below
+    }
+  }
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.select();
+  try {
+    return document.execCommand('copy');
+  } finally {
+    textarea.remove();
+  }
+}
+
 export function formatBytes(bytes: number): string {
   if (!bytes || bytes <= 0) return '0 B';
   if (bytes < 1024) return `${bytes} B`;
@@ -369,12 +392,13 @@ export const api = {
     search?: string;
     from?: string;
     to?: string;
+    monitored_only?: boolean;
     limit?: number;
     offset?: number;
   }) => {
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => {
-      if (v !== undefined && v !== '' && v !== 'all') {
+      if (v !== undefined && v !== '' && v !== 'all' && v !== false) {
         qs.set(k, String(v));
       }
     });

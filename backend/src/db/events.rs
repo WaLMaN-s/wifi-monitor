@@ -12,6 +12,7 @@ pub struct EventFilter {
     pub search: Option<String>,
     pub from: Option<String>,
     pub to: Option<String>,
+    pub monitored_only: bool,
     pub limit: i64,
     pub offset: i64,
 }
@@ -122,6 +123,8 @@ fn apply_event_filters<'a>(qb: &mut QueryBuilder<'a, Sqlite>, filter: &'a EventF
     if let Some(dev_id) = filter.device_id {
         qb.push(" AND e.device_id = ");
         qb.push_bind(dev_id);
+    } else if filter.monitored_only {
+        qb.push(" AND COALESCE(d.is_monitored, 1) = 1");
     }
     if let Some(ref cat) = filter.category {
         if !cat.trim().is_empty() && cat != "all" {

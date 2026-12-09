@@ -106,6 +106,7 @@ pub async fn export_csv(
             search: q.search,
             from: Some(from_iso),
             to: None,
+            monitored_only: false,
             limit: 500,
             offset: 0,
         },
