@@ -25,6 +25,7 @@ pub struct TgUpdate {
 
 #[derive(Debug, Deserialize)]
 pub struct TgMessage {
+    pub message_id: Option<i64>,
     pub chat: TgChat,
     pub text: Option<String>,
 }
@@ -53,6 +54,31 @@ pub struct InlineKeyboardButton {
     pub callback_data: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct ReplyKeyboardMarkup {
+    pub keyboard: Vec<Vec<KeyboardButton>>,
+    pub resize_keyboard: bool,
+    pub is_persistent: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct KeyboardButton {
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(untagged)]
+pub enum ReplyMarkup {
+    Inline(InlineKeyboardMarkup),
+    Reply(ReplyKeyboardMarkup),
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BotCommand {
+    pub command: String,
+    pub description: String,
+}
+
 impl TelegramClient {
     pub fn new(token: &str) -> Result<Self> {
         let http = Client::builder()
@@ -76,7 +102,7 @@ impl TelegramClient {
         &self,
         chat_id: i64,
         text: &str,
-        keyboard: Option<InlineKeyboardMarkup>,
+        reply_markup: Option<ReplyMarkup>,
     ) -> Result<()> {
         if !self.is_configured() {
             return Ok(());
@@ -87,8 +113,8 @@ impl TelegramClient {
             "parse_mode": "HTML",
             "disable_web_page_preview": true
         });
-        if let Some(kb) = keyboard {
-            body["reply_markup"] = serde_json::to_value(kb)?;
+        if let Some(rm) = reply_markup {
+            body["reply_markup"] = serde_json::to_value(rm)?;
         }
         let resp = self
             .http
@@ -100,6 +126,70 @@ impl TelegramClient {
         if !parsed.ok {
             anyhow::bail!(
                 "Telegram sendMessage gagal: {}",
+                parsed
+                    .description
+                    .unwrap_or_else(|| "unknown error".to_string())
+            );
+        }
+        Ok(())
+    }
+
+    pub async fn edit_message_text(
+        &self,
+        chat_id: i64,
+        message_id: i64,
+        text: &str,
+        keyboard: Option<InlineKeyboardMarkup>,
+    ) -> Result<()> {
+        if !self.is_configured() {
+            return Ok(());
+        }
+        let mut body = serde_json::json!({
+            "chat_id": chat_id,
+            "message_id": message_id,
+            "text": text,
+            "parse_mode": "HTML",
+            "disable_web_page_preview": true
+        });
+        if let Some(kb) = keyboard {
+            body["reply_markup"] = serde_json::to_value(kb)?;
+        }
+        let resp = self
+            .http
+            .post(self.url("editMessageText"))
+            .json(&body)
+            .send()
+            .await?;
+        let parsed: TgApiResp<serde_json::Value> = resp.json().await?;
+        if !parsed.ok {
+            let desc = parsed
+                .description
+                .unwrap_or_else(|| "unknown error".to_string());
+            if desc.to_ascii_lowercase().contains("message is not modified") {
+                return Ok(());
+            }
+            anyhow::bail!("Telegram editMessageText gagal: {}", desc);
+        }
+        Ok(())
+    }
+
+    pub async fn set_my_commands(&self, commands: &[BotCommand]) -> Result<()> {
+        if !self.is_configured() {
+            return Ok(());
+        }
+        let body = serde_json::json!({
+            "commands": commands
+        });
+        let resp = self
+            .http
+            .post(self.url("setMyCommands"))
+            .json(&body)
+            .send()
+            .await?;
+        let parsed: TgApiResp<serde_json::Value> = resp.json().await?;
+        if !parsed.ok {
+            anyhow::bail!(
+                "Telegram setMyCommands gagal: {}",
                 parsed
                     .description
                     .unwrap_or_else(|| "unknown error".to_string())

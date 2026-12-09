@@ -32,7 +32,17 @@ pub fn spawn_telegram_tasks(state: AppState) -> TelegramHandle {
             return;
         }
         tracing::info!("Bot Telegram aktif mendengarkan perintah admin");
+        if let Err(e) = poll_client
+            .set_my_commands(&commands::default_bot_commands())
+            .await
+        {
+            tracing::warn!(error = %e, "Gagal mendaftarkan menu perintah bot Telegram (setMyCommands)");
+        } else {
+            tracing::info!("Menu perintah bot Telegram berhasil didaftarkan");
+        }
+
         let mut offset: i64 = 0;
+        let mut session = commands::BotSessionState::default();
         loop {
             if !commands::is_telegram_enabled(&poll_state).await {
                 tokio::time::sleep(Duration::from_secs(10)).await;
@@ -42,7 +52,7 @@ pub fn spawn_telegram_tasks(state: AppState) -> TelegramHandle {
                 Ok(updates) => {
                     for upd in updates {
                         offset = upd.update_id + 1;
-                        commands::handle_update(&poll_client, &poll_state, upd).await;
+                        commands::handle_update(&poll_client, &poll_state, &mut session, upd).await;
                     }
                 }
                 Err(e) => {

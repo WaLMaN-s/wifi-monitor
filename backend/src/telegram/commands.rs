@@ -1,11 +1,139 @@
 use crate::{
     classifier,
-    db::{alerts, devices, events, models::AlertWithDevice, rules},
-    state::AppState,
-    telegram::client::{InlineKeyboardButton, InlineKeyboardMarkup, TelegramClient, TgUpdate},
+    db::{
+        alerts::{self, AlertFilter},
+        devices, events,
+        models::AlertWithDevice,
+        rules,
+    },
+    state::{AppState, WsMessage},
+    telegram::client::{
+        BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton,
+        ReplyKeyboardMarkup, ReplyMarkup, TelegramClient, TgUpdate,
+    },
 };
 use chrono::{DateTime, Local, TimeZone, Utc};
-use std::collections::HashSet;
+use std::{
+    collections::{HashMap, HashSet},
+    time::{Duration as StdDuration, Instant},
+};
+
+const BTN_STATUS: &str = "📊 Status";
+const BTN_DEVICES: &str = "📱 Perangkat";
+const BTN_TODAY: &str = "🚨 Hari Ini";
+const BTN_ALERTS: &str = "🔔 Alert";
+const BTN_SEARCH: &str = "🔎 Cari Domain";
+const BTN_MENU: &str = "📋 Menu";
+
+const SEARCH_PROMPT_TTL: StdDuration = StdDuration::from_secs(300);
+
+#[derive(Default)]
+pub struct BotSessionState {
+    awaiting_search: HashMap<i64, Instant>,
+}
+
+impl BotSessionState {
+    pub fn start_search(&mut self, chat_id: i64) {
+        self.awaiting_search.insert(chat_id, Instant::now());
+    }
+
+    pub fn clear_search(&mut self, chat_id: i64) {
+        self.awaiting_search.remove(&chat_id);
+    }
+
+    pub fn take_active_search(&mut self, chat_id: i64) -> bool {
+        if let Some(started) = self.awaiting_search.remove(&chat_id) {
+            return started.elapsed() <= SEARCH_PROMPT_TTL;
+        }
+        false
+    }
+}
+
+pub fn default_bot_commands() -> Vec<BotCommand> {
+    vec![
+        BotCommand {
+            command: "menu".to_string(),
+            description: "Tampilkan tombol menu utama".to_string(),
+        },
+        BotCommand {
+            command: "status".to_string(),
+            description: "Kondisi sistem & perangkat online".to_string(),
+        },
+        BotCommand {
+            command: "perangkat".to_string(),
+            description: "Daftar perangkat & tombol detail".to_string(),
+        },
+        BotCommand {
+            command: "hariini".to_string(),
+            description: "Ringkasan pelanggaran hari ini".to_string(),
+        },
+        BotCommand {
+            command: "alert".to_string(),
+            description: "Lihat alert belum dibaca".to_string(),
+        },
+        BotCommand {
+            command: "cari".to_string(),
+            description: "Cari domain di riwayat DNS".to_string(),
+        },
+        BotCommand {
+            command: "help".to_string(),
+            description: "Panduan perintah bot".to_string(),
+        },
+    ]
+}
+
+pub fn main_reply_keyboard() -> ReplyMarkup {
+    ReplyMarkup::Reply(ReplyKeyboardMarkup {
+        keyboard: vec![
+            vec![
+                KeyboardButton {
+                    text: BTN_STATUS.to_string(),
+                },
+                KeyboardButton {
+                    text: BTN_DEVICES.to_string(),
+                },
+            ],
+            vec![
+                KeyboardButton {
+                    text: BTN_TODAY.to_string(),
+                },
+                KeyboardButton {
+                    text: BTN_ALERTS.to_string(),
+                },
+            ],
+            vec![
+                KeyboardButton {
+                    text: BTN_SEARCH.to_string(),
+                },
+                KeyboardButton {
+                    text: BTN_MENU.to_string(),
+                },
+            ],
+        ],
+        resize_keyboard: true,
+        is_persistent: true,
+    })
+}
+
+fn inline_btn(text: impl Into<String>, callback_data: impl Into<String>) -> InlineKeyboardButton {
+    InlineKeyboardButton {
+        text: text.into(),
+        callback_data: Some(callback_data.into()),
+    }
+}
+
+fn truncate_label(input: &str, max_chars: usize) -> String {
+    let count = input.chars().count();
+    if count <= max_chars {
+        input.to_string()
+    } else if max_chars > 1 {
+        let mut s: String = input.chars().take(max_chars - 1).collect();
+        s.push('…');
+        s
+    } else {
+        input.chars().take(max_chars).collect()
+    }
+}
 
 pub fn html_escape(input: &str) -> String {
     input
@@ -83,7 +211,7 @@ pub async fn send_alert_notification(
     let dev_ip = alert.device_ip.as_deref().unwrap_or("-");
     let time_str = format_local_time(&alert.updated_at);
 
-    let (text, keyboard) = if alert.alert_type == "category" {
+    let (text, markup) = if alert.alert_type == "category" {
         let dugaan = if alert.category_source == "keyword" {
             " (Dugaan - Kata Kunci)"
         } else {
@@ -115,21 +243,15 @@ pub async fn send_alert_notification(
 
         let mut row = Vec::new();
         if let Some(dev_id) = alert.device_id {
-            row.push(InlineKeyboardButton {
-                text: "🔍 Lihat detail".to_string(),
-                callback_data: Some(format!("detail:{}", dev_id)),
-            });
+            row.push(inline_btn("🔍 Lihat detail", format!("detail:{}", dev_id)));
         }
-        row.push(InlineKeyboardButton {
-            text: "✅ Tandai aman".to_string(),
-            callback_data: Some(format!("wl_id:{}", alert.id)),
-        });
+        row.push(inline_btn("✅ Tandai aman", format!("wl_id:{}", alert.id)));
 
         (
             msg,
-            Some(InlineKeyboardMarkup {
+            Some(ReplyMarkup::Inline(InlineKeyboardMarkup {
                 inline_keyboard: vec![row],
-            }),
+            })),
         )
     } else {
         let msg = format!(
@@ -142,7 +264,7 @@ pub async fn send_alert_notification(
 
     let mut sent_any = false;
     for chat_id in chat_ids {
-        if let Err(e) = client.send_message(chat_id, &text, keyboard.clone()).await {
+        if let Err(e) = client.send_message(chat_id, &text, markup.clone()).await {
             tracing::warn!(chat_id = chat_id, error = %e, "Gagal mengirim notifikasi Telegram");
         } else {
             sent_any = true;
@@ -154,11 +276,17 @@ pub async fn send_alert_notification(
     }
 }
 
-pub async fn handle_update(client: &TelegramClient, state: &AppState, upd: TgUpdate) {
+pub async fn handle_update(
+    client: &TelegramClient,
+    state: &AppState,
+    session: &mut BotSessionState,
+    upd: TgUpdate,
+) {
     let allowed = resolve_allowed_chat_ids(state).await;
 
     if let Some(cb) = upd.callback_query {
         let chat_id = cb.message.as_ref().map(|m| m.chat.id).unwrap_or(0);
+        let message_id = cb.message.as_ref().and_then(|m| m.message_id);
         if !allowed.contains(&chat_id) {
             tracing::debug!(chat_id = chat_id, "Mengabaikan callback dari akun non-admin");
             return;
@@ -166,7 +294,9 @@ pub async fn handle_update(client: &TelegramClient, state: &AppState, upd: TgUpd
         handle_callback(
             client,
             state,
+            session,
             chat_id,
+            message_id,
             &cb.id,
             cb.data.as_deref().unwrap_or(""),
         )
@@ -182,14 +312,41 @@ pub async fn handle_update(client: &TelegramClient, state: &AppState, upd: TgUpd
             return;
         }
         let text = msg.text.unwrap_or_default();
-        handle_command(client, state, chat_id, text.trim()).await;
+        handle_command(client, state, session, chat_id, text.trim()).await;
     }
 }
 
+async fn send_or_edit_inline(
+    client: &TelegramClient,
+    chat_id: i64,
+    message_id: Option<i64>,
+    text: &str,
+    keyboard: InlineKeyboardMarkup,
+) {
+    if let Some(mid) = message_id {
+        if client
+            .edit_message_text(chat_id, mid, text, Some(keyboard.clone()))
+            .await
+            .is_ok()
+        {
+            return;
+        }
+    }
+    if let Err(e) = client
+        .send_message(chat_id, text, Some(ReplyMarkup::Inline(keyboard)))
+        .await
+    {
+        tracing::warn!(chat_id = chat_id, error = %e, "Gagal mengirim pesan inline Telegram");
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 async fn handle_callback(
     client: &TelegramClient,
     state: &AppState,
+    session: &mut BotSessionState,
     chat_id: i64,
+    message_id: Option<i64>,
     callback_id: &str,
     data: &str,
 ) {
@@ -216,6 +373,9 @@ async fn handle_callback(
                 let _ = classifier::reload_classifier(&state.db, &state.config, &state.classifier)
                     .await;
                 let _ = alerts::mark_read(&state.db, alert_id).await;
+                if let Ok(unread) = alerts::unread_count(&state.db).await {
+                    state.broadcast(WsMessage::UnreadCount(unread));
+                }
                 let _ = client
                     .answer_callback(callback_id, "Domain ditambahkan ke daftar aman")
                     .await;
@@ -243,15 +403,180 @@ async fn handle_callback(
                 .await;
             return;
         };
+        session.clear_search(chat_id);
         let _ = client
             .answer_callback(callback_id, "Memuat detail perangkat...")
             .await;
-        let reply = build_device_detail_text(state, dev_id).await;
-        let _ = client.send_message(chat_id, &reply, None).await;
+        let (reply, kb) = build_device_detail_view(state, dev_id).await;
+        let _ = client
+            .send_message(chat_id, &reply, Some(ReplyMarkup::Inline(kb)))
+            .await;
+    } else if let Some(dev_str) = data.strip_prefix("detail_edit:") {
+        let Ok(dev_id) = dev_str.parse::<i64>() else {
+            let _ = client
+                .answer_callback(callback_id, "ID perangkat tidak valid")
+                .await;
+            return;
+        };
+        session.clear_search(chat_id);
+        let _ = client.answer_callback(callback_id, "Diperbarui").await;
+        let (reply, kb) = build_device_detail_view(state, dev_id).await;
+        send_or_edit_inline(client, chat_id, message_id, &reply, kb).await;
+    } else if data == "read_all" {
+        session.clear_search(chat_id);
+        match alerts::mark_all_read(&state.db).await {
+            Ok(updated) => {
+                state.broadcast(WsMessage::UnreadCount(0));
+                let _ = client
+                    .answer_callback(
+                        callback_id,
+                        &format!("{} alert ditandai dibaca", updated),
+                    )
+                    .await;
+                let (reply, kb) = build_unread_alerts_view(state).await;
+                send_or_edit_inline(client, chat_id, message_id, &reply, kb).await;
+            }
+            Err(e) => {
+                tracing::warn!(error = %e, "Gagal menandai semua alert dibaca");
+                let _ = client.answer_callback(callback_id, "Gagal memperbarui").await;
+            }
+        }
+    } else if data == "cancel_search" {
+        session.clear_search(chat_id);
+        let _ = client.answer_callback(callback_id, "Pencarian dibatalkan").await;
+        let kb = InlineKeyboardMarkup {
+            inline_keyboard: vec![vec![
+                inline_btn("📊 Status", "cmd:status"),
+                inline_btn("📱 Perangkat", "cmd:perangkat"),
+            ]],
+        };
+        send_or_edit_inline(
+            client,
+            chat_id,
+            message_id,
+            "Pencarian dibatalkan. Silakan pilih menu di bawah.",
+            kb,
+        )
+        .await;
+    } else if let Some(action) = data.strip_prefix("cmd:") {
+        match action {
+            "status" => {
+                session.clear_search(chat_id);
+                let _ = client.answer_callback(callback_id, "Memuat status...").await;
+                let (reply, kb) = build_status_view(state).await;
+                send_or_edit_inline(client, chat_id, message_id, &reply, kb).await;
+            }
+            "perangkat" => {
+                session.clear_search(chat_id);
+                let _ = client
+                    .answer_callback(callback_id, "Memuat daftar perangkat...")
+                    .await;
+                let (reply, kb) = build_devices_view(state).await;
+                send_or_edit_inline(client, chat_id, message_id, &reply, kb).await;
+            }
+            "hariini" => {
+                session.clear_search(chat_id);
+                let _ = client
+                    .answer_callback(callback_id, "Memuat ringkasan hari ini...")
+                    .await;
+                let (reply, kb) = build_today_view(state).await;
+                send_or_edit_inline(client, chat_id, message_id, &reply, kb).await;
+            }
+            "alert" => {
+                session.clear_search(chat_id);
+                let _ = client.answer_callback(callback_id, "Memuat alert...").await;
+                let (reply, kb) = build_unread_alerts_view(state).await;
+                send_or_edit_inline(client, chat_id, message_id, &reply, kb).await;
+            }
+            "cari" => {
+                session.start_search(chat_id);
+                let _ = client
+                    .answer_callback(callback_id, "Ketik domain yang ingin dicari")
+                    .await;
+                let (reply, kb) = build_search_prompt_view();
+                let _ = client
+                    .send_message(chat_id, &reply, Some(ReplyMarkup::Inline(kb)))
+                    .await;
+            }
+            _ => {
+                let _ = client.answer_callback(callback_id, "Aksi tidak dikenal").await;
+            }
+        }
     }
 }
 
-async fn handle_command(client: &TelegramClient, state: &AppState, chat_id: i64, text: &str) {
+async fn handle_command(
+    client: &TelegramClient,
+    state: &AppState,
+    session: &mut BotSessionState,
+    chat_id: i64,
+    text: &str,
+) {
+    // 1. Cek tombol menu persistent keyboard terlebih dahulu
+    match text {
+        BTN_MENU => {
+            session.clear_search(chat_id);
+            let _ = client
+                .send_message(chat_id, &build_menu_text(), Some(main_reply_keyboard()))
+                .await;
+            return;
+        }
+        BTN_STATUS => {
+            session.clear_search(chat_id);
+            let (reply, kb) = build_status_view(state).await;
+            let _ = client
+                .send_message(chat_id, &reply, Some(ReplyMarkup::Inline(kb)))
+                .await;
+            return;
+        }
+        BTN_DEVICES => {
+            session.clear_search(chat_id);
+            let (reply, kb) = build_devices_view(state).await;
+            let _ = client
+                .send_message(chat_id, &reply, Some(ReplyMarkup::Inline(kb)))
+                .await;
+            return;
+        }
+        BTN_TODAY => {
+            session.clear_search(chat_id);
+            let (reply, kb) = build_today_view(state).await;
+            let _ = client
+                .send_message(chat_id, &reply, Some(ReplyMarkup::Inline(kb)))
+                .await;
+            return;
+        }
+        BTN_ALERTS => {
+            session.clear_search(chat_id);
+            let (reply, kb) = build_unread_alerts_view(state).await;
+            let _ = client
+                .send_message(chat_id, &reply, Some(ReplyMarkup::Inline(kb)))
+                .await;
+            return;
+        }
+        BTN_SEARCH => {
+            session.start_search(chat_id);
+            let (reply, kb) = build_search_prompt_view();
+            let _ = client
+                .send_message(chat_id, &reply, Some(ReplyMarkup::Inline(kb)))
+                .await;
+            return;
+        }
+        _ => {}
+    }
+
+    // 2. Cek apakah sedang dalam mode input pencarian domain (tanpa harus ketik /cari)
+    if !text.starts_with('/') && !text.is_empty() && session.take_active_search(chat_id) {
+        let (reply, kb) = build_search_view(state, text).await;
+        if let Err(e) = client
+            .send_message(chat_id, &reply, Some(ReplyMarkup::Inline(kb)))
+            .await
+        {
+            tracing::warn!(chat_id = chat_id, error = %e, "Gagal mengirim hasil pencarian Telegram");
+        }
+        return;
+    }
+
+    // 3. Parsing slash commands
     let mut parts = text.splitn(2, char::is_whitespace);
     let raw_cmd = parts.next().unwrap_or("");
     let cmd = raw_cmd
@@ -261,32 +586,289 @@ async fn handle_command(client: &TelegramClient, state: &AppState, chat_id: i64,
         .to_ascii_lowercase();
     let arg = parts.next().unwrap_or("").trim();
 
-    let reply = match cmd.as_str() {
-        "/start" | "/help" => {
-            "📡 <b>WiFi Monitor Rumah</b>\n\n\
-             Perintah yang tersedia:\n\
-             • /status — kondisi sistem & perangkat online\n\
-             • /perangkat — daftar perangkat terdeteksi\n\
-             • /hariini — ringkasan pelanggaran hari ini\n\
-             • /cari &lt;domain&gt; — cek perangkat yang pernah membuka domain"
-                .to_string()
+    let (reply, markup) = match cmd.as_str() {
+        "/start" | "/menu" | "/help" => {
+            session.clear_search(chat_id);
+            (build_menu_text(), Some(main_reply_keyboard()))
         }
-        "/status" => build_status_text(state).await,
-        "/perangkat" => build_devices_text(state).await,
-        "/hariini" => build_today_text(state).await,
+        "/batal" => {
+            session.clear_search(chat_id);
+            (
+                "Aksi dibatalkan. Silakan pilih tombol menu di bawah.".to_string(),
+                Some(main_reply_keyboard()),
+            )
+        }
+        "/status" => {
+            session.clear_search(chat_id);
+            let (r, kb) = build_status_view(state).await;
+            (r, Some(ReplyMarkup::Inline(kb)))
+        }
+        "/perangkat" => {
+            session.clear_search(chat_id);
+            let (r, kb) = build_devices_view(state).await;
+            (r, Some(ReplyMarkup::Inline(kb)))
+        }
+        "/hariini" => {
+            session.clear_search(chat_id);
+            let (r, kb) = build_today_view(state).await;
+            (r, Some(ReplyMarkup::Inline(kb)))
+        }
+        "/alert" => {
+            session.clear_search(chat_id);
+            let (r, kb) = build_unread_alerts_view(state).await;
+            (r, Some(ReplyMarkup::Inline(kb)))
+        }
         "/cari" => {
             if arg.is_empty() {
-                "Gunakan format: <code>/cari namadomain.com</code>".to_string()
+                session.start_search(chat_id);
+                let (r, kb) = build_search_prompt_view();
+                (r, Some(ReplyMarkup::Inline(kb)))
             } else {
-                build_search_text(state, arg).await
+                session.clear_search(chat_id);
+                let (r, kb) = build_search_view(state, arg).await;
+                (r, Some(ReplyMarkup::Inline(kb)))
             }
         }
-        _ => "Perintah tidak dikenali. Ketik /help untuk melihat daftar perintah.".to_string(),
+        _ => (
+            "Perintah tidak dikenali. Gunakan tombol menu di bawah atau ketik /menu.".to_string(),
+            Some(main_reply_keyboard()),
+        ),
     };
 
-    if let Err(e) = client.send_message(chat_id, &reply, None).await {
+    if let Err(e) = client.send_message(chat_id, &reply, markup).await {
         tracing::warn!(chat_id = chat_id, error = %e, "Gagal membalas perintah Telegram");
     }
+}
+
+fn build_menu_text() -> String {
+    "📡 <b>Menu WiFi Monitor Rumah</b>\n\n\
+     Silakan tekan tombol menu di bawah (tidak perlu mengetik manual):\n\
+     • <b>📊 Status</b> — kondisi sistem & perangkat online\n\
+     • <b>📱 Perangkat</b> — daftar perangkat & tombol detail\n\
+     • <b>🚨 Hari Ini</b> — ringkasan pelanggaran hari ini\n\
+     • <b>🔔 Alert</b> — notifikasi belum dibaca & tandai dibaca\n\
+     • <b>🔎 Cari Domain</b> — cek siapa yang membuka domain tertentu"
+        .to_string()
+}
+
+fn build_search_prompt_view() -> (String, InlineKeyboardMarkup) {
+    let text = "🔎 <b>Cari Domain</b>\n\n\
+        Silakan kirim nama domain atau kata kunci yang ingin dicari \
+        (contoh: <code>youtube.com</code> atau <code>slot</code>).\n\n\
+        <i>Tekan tombol menu lain atau Batal untuk keluar dari mode cari.</i>"
+        .to_string();
+    let kb = InlineKeyboardMarkup {
+        inline_keyboard: vec![vec![inline_btn("❌ Batal", "cancel_search")]],
+    };
+    (text, kb)
+}
+
+async fn build_status_view(state: &AppState) -> (String, InlineKeyboardMarkup) {
+    let text = build_status_text(state).await;
+    let kb = InlineKeyboardMarkup {
+        inline_keyboard: vec![
+            vec![
+                inline_btn("🔄 Refresh", "cmd:status"),
+                inline_btn("📱 Perangkat", "cmd:perangkat"),
+            ],
+            vec![
+                inline_btn("🚨 Hari Ini", "cmd:hariini"),
+                inline_btn("🔔 Alert", "cmd:alert"),
+            ],
+        ],
+    };
+    (text, kb)
+}
+
+async fn build_devices_view(state: &AppState) -> (String, InlineKeyboardMarkup) {
+    let today_iso = today_start_utc_iso();
+    match devices::list_device_summaries(&state.db, &today_iso).await {
+        Ok(list) => {
+            if list.is_empty() {
+                let kb = InlineKeyboardMarkup {
+                    inline_keyboard: vec![vec![
+                        inline_btn("🔄 Refresh", "cmd:perangkat"),
+                        inline_btn("📊 Status", "cmd:status"),
+                    ]],
+                };
+                return ("Belum ada perangkat yang tercatat.".to_string(), kb);
+            }
+
+            let mut lines = vec![format!("📱 <b>Daftar Perangkat ({})</b>\n", list.len())];
+            for item in list.iter().take(25) {
+                let status_dot = if item.is_online { "🟢" } else { "⚪" };
+                let rand_tag = if item.device.is_randomized_mac == 1 {
+                    " ⚠️MAC Acak"
+                } else {
+                    ""
+                };
+                lines.push(format!(
+                    "{} <b>{}</b>{} — {} | {} query",
+                    status_dot,
+                    html_escape(&item.display_name),
+                    rand_tag,
+                    html_escape(&item.device.last_ip),
+                    item.query_count_today
+                ));
+            }
+            lines.push("\n<i>Tap tombol perangkat di bawah untuk melihat detail:</i>".to_string());
+
+            // Tombol detail cepat untuk hingga 8 perangkat teratas (2 kolom per baris)
+            let mut rows: Vec<Vec<InlineKeyboardButton>> = Vec::new();
+            let mut current_row: Vec<InlineKeyboardButton> = Vec::new();
+            for item in list.iter().take(8) {
+                let dot = if item.is_online { "🟢" } else { "⚪" };
+                let raw_name = if item.is_named {
+                    item.display_name.as_str()
+                } else {
+                    item.device.last_ip.as_str()
+                };
+                let label = format!("{} {}", dot, truncate_label(raw_name, 16));
+                current_row.push(inline_btn(label, format!("detail_edit:{}", item.device.id)));
+                if current_row.len() == 2 {
+                    rows.push(std::mem::take(&mut current_row));
+                }
+            }
+            if !current_row.is_empty() {
+                rows.push(current_row);
+            }
+            rows.push(vec![
+                inline_btn("🔄 Refresh", "cmd:perangkat"),
+                inline_btn("📊 Status", "cmd:status"),
+            ]);
+
+            (
+                lines.join("\n"),
+                InlineKeyboardMarkup {
+                    inline_keyboard: rows,
+                },
+            )
+        }
+        Err(e) => (
+            format!("Gagal memuat perangkat: {}", html_escape(&e.to_string())),
+            InlineKeyboardMarkup {
+                inline_keyboard: vec![vec![inline_btn("🔄 Coba Lagi", "cmd:perangkat")]],
+            },
+        ),
+    }
+}
+
+async fn build_today_view(state: &AppState) -> (String, InlineKeyboardMarkup) {
+    let text = build_today_text(state).await;
+    let kb = InlineKeyboardMarkup {
+        inline_keyboard: vec![vec![
+            inline_btn("🔄 Refresh", "cmd:hariini"),
+            inline_btn("🔔 Alert", "cmd:alert"),
+        ]],
+    };
+    (text, kb)
+}
+
+async fn build_unread_alerts_view(state: &AppState) -> (String, InlineKeyboardMarkup) {
+    let filter = AlertFilter {
+        device_id: None,
+        category: None,
+        unread_only: true,
+        limit: 10,
+        offset: 0,
+    };
+    match alerts::list_alerts(&state.db, &filter).await {
+        Ok((items, total)) => {
+            if items.is_empty() {
+                let kb = InlineKeyboardMarkup {
+                    inline_keyboard: vec![vec![
+                        inline_btn("🔄 Refresh", "cmd:alert"),
+                        inline_btn("📊 Status", "cmd:status"),
+                    ]],
+                };
+                return (
+                    "✅ <b>Tidak ada alert yang belum dibaca.</b>".to_string(),
+                    kb,
+                );
+            }
+
+            let mut lines = vec![format!("🔔 <b>Alert Belum Dibaca ({})</b>\n", total)];
+            for a in &items {
+                let dev = a
+                    .device_name
+                    .as_deref()
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or("Belum diberi nama");
+                let dugaan = if a.category_source == "keyword" {
+                    " [dugaan]"
+                } else {
+                    ""
+                };
+                if a.alert_type == "category" {
+                    lines.push(format!(
+                        "• <b>{}</b> — {}{}: <code>{}</code> ({}x, {})",
+                        html_escape(dev),
+                        html_escape(category_label(&a.category)),
+                        dugaan,
+                        html_escape(&a.domain),
+                        a.hit_count,
+                        html_escape(&format_local_time(&a.updated_at))
+                    ));
+                } else {
+                    lines.push(format!(
+                        "• [{}] {} ({})",
+                        html_escape(&a.alert_type),
+                        html_escape(&a.message),
+                        html_escape(&format_local_time(&a.updated_at))
+                    ));
+                }
+            }
+            if total > items.len() as i64 {
+                lines.push(format!(
+                    "\n<i>Menampilkan {} dari {} alert belum dibaca.</i>",
+                    items.len(),
+                    total
+                ));
+            }
+
+            let kb = InlineKeyboardMarkup {
+                inline_keyboard: vec![
+                    vec![inline_btn("✅ Tandai Semua Dibaca", "read_all")],
+                    vec![
+                        inline_btn("🔄 Refresh", "cmd:alert"),
+                        inline_btn("📊 Status", "cmd:status"),
+                    ],
+                ],
+            };
+            (lines.join("\n"), kb)
+        }
+        Err(e) => (
+            format!("Gagal memuat alert: {}", html_escape(&e.to_string())),
+            InlineKeyboardMarkup {
+                inline_keyboard: vec![vec![inline_btn("🔄 Coba Lagi", "cmd:alert")]],
+            },
+        ),
+    }
+}
+
+async fn build_search_view(state: &AppState, query: &str) -> (String, InlineKeyboardMarkup) {
+    let text = build_search_text(state, query).await;
+    let kb = InlineKeyboardMarkup {
+        inline_keyboard: vec![vec![
+            inline_btn("🔎 Cari Lagi", "cmd:cari"),
+            inline_btn("📊 Status", "cmd:status"),
+        ]],
+    };
+    (text, kb)
+}
+
+async fn build_device_detail_view(
+    state: &AppState,
+    device_id: i64,
+) -> (String, InlineKeyboardMarkup) {
+    let text = build_device_detail_text(state, device_id).await;
+    let kb = InlineKeyboardMarkup {
+        inline_keyboard: vec![vec![
+            inline_btn("🔄 Refresh", format!("detail_edit:{}", device_id)),
+            inline_btn("⬅️ Perangkat", "cmd:perangkat"),
+        ]],
+    };
+    (text, kb)
 }
 
 async fn build_status_text(state: &AppState) -> String {
@@ -330,36 +912,6 @@ async fn build_status_text(state: &AppState) -> String {
             "Gagal membaca statistik sistem: {}",
             html_escape(&e.to_string())
         ),
-    }
-}
-
-async fn build_devices_text(state: &AppState) -> String {
-    let today_iso = today_start_utc_iso();
-    match devices::list_device_summaries(&state.db, &today_iso).await {
-        Ok(list) => {
-            if list.is_empty() {
-                return "Belum ada perangkat yang tercatat.".to_string();
-            }
-            let mut lines = vec![format!("📱 <b>Daftar Perangkat ({})</b>\n", list.len())];
-            for item in list.iter().take(25) {
-                let status_dot = if item.is_online { "🟢" } else { "⚪" };
-                let rand_tag = if item.device.is_randomized_mac == 1 {
-                    " ⚠️MAC Acak"
-                } else {
-                    ""
-                };
-                lines.push(format!(
-                    "{} <b>{}</b>{} — {} | {} query",
-                    status_dot,
-                    html_escape(&item.display_name),
-                    rand_tag,
-                    html_escape(&item.device.last_ip),
-                    item.query_count_today
-                ));
-            }
-            lines.join("\n")
-        }
-        Err(e) => format!("Gagal memuat perangkat: {}", html_escape(&e.to_string())),
     }
 }
 
@@ -479,4 +1031,39 @@ async fn build_device_detail_text(state: &AppState, device_id: i64) -> String {
         }
     }
     lines.join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_reply_keyboard_serialization_and_commands() {
+        let val = serde_json::to_value(main_reply_keyboard()).expect("serialize reply keyboard");
+        assert_eq!(val["resize_keyboard"], true);
+        assert_eq!(val["is_persistent"], true);
+        assert_eq!(val["keyboard"].as_array().unwrap().len(), 3);
+
+        let cmds = default_bot_commands();
+        assert!(cmds.iter().any(|c| c.command == "menu"));
+        assert!(cmds.iter().any(|c| c.command == "alert"));
+    }
+
+    #[test]
+    fn test_search_session_and_truncate() {
+        let mut session = BotSessionState::default();
+        assert!(!session.take_active_search(100));
+
+        session.start_search(100);
+        assert!(session.take_active_search(100));
+        // Second call should be false because it was consumed
+        assert!(!session.take_active_search(100));
+
+        session.start_search(200);
+        session.clear_search(200);
+        assert!(!session.take_active_search(200));
+
+        assert_eq!(truncate_label("HP Ayah", 16), "HP Ayah");
+        assert_eq!(truncate_label("Perangkat Sangat Panjang Sekali", 10), "Perangkat…");
+    }
 }
