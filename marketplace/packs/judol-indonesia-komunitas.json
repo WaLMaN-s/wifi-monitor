@@ -1,0 +1,14 @@
+{
+  "id": "judol-indonesia-komunitas",
+  "name": "Komunitas Judol Indonesia",
+  "version": "1.0.0",
+  "type": "blocklist",
+  "category": "judi_online",
+  "author": "WaLMaN-s",
+  "description": "Daftar domain judi online, slot gacor, dan situs taruhan lokal Indonesia yang dikurasi komunitas.",
+  "tags": ["indonesia", "judol", "slot", "komunitas"],
+  "verified": true,
+  "source_url": "https://raw.githubusercontent.com/hantamjudol/blocklist/main/hosts.txt",
+  "homepage": "https://github.com/hantamjudol/blocklist",
+  "updated_at": "2026-12-09T00:00:00Z"
+}

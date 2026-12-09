@@ -1,0 +1,14 @@
+{
+  "id": "oisd-nsfw-small",
+  "name": "OISD NSFW Small",
+  "version": "1.0.0",
+  "type": "blocklist",
+  "category": "pornografi",
+  "author": "oisd",
+  "description": "Daftar domain konten dewasa (NSFW) ringan dari OISD dengan minim false-positive, cocok untuk Raspberry Pi.",
+  "tags": ["nsfw", "pornografi", "ringan", "oisd"],
+  "verified": true,
+  "source_url": "https://nsfw-small.oisd.nl/",
+  "homepage": "https://oisd.nl",
+  "updated_at": "2026-12-09T00:00:00Z"
+}

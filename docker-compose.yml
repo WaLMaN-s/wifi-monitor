@@ -39,3 +39,4 @@ services:
     volumes:
       - ./data/backend:/app/data
       - ./config:/app/config
+      - ./marketplace:/app/marketplace:ro

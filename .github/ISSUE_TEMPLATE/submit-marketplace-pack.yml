@@ -1,0 +1,113 @@
+name: Submit Pack ke Marketplace
+description: Ajukan blocklist atau paket aturan domain baru ke Marketplace Monitor WiFi (otomatis dibuatkan PR oleh GitHub Bot)
+title: "[Marketplace] "
+labels: ["marketplace-submission"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ### 🤖 Pengajuan Pack Marketplace Monitor WiFi
+        Isi form di bawah ini untuk menambahkan **Blocklist** atau **Rule Pack** baru ke Marketplace.
+        Setelah Anda klik **Submit new issue**, **Marketplace Bot** akan otomatis memvalidasi data dan membuka Pull Request untuk Anda!
+
+  - type: input
+    id: pack_id
+    attributes:
+      label: Pack ID
+      description: Slug unik huruf kecil, angka, dan tanda hubung (`-`), tanpa spasi.
+      placeholder: contoh-blocklist-judol-lokal
+    validations:
+      required: true
+
+  - type: input
+    id: name
+    attributes:
+      label: Nama Pack
+      description: Nama yang akan tampil pada kartu Marketplace di dashboard.
+      placeholder: Blocklist Judol Lokal Nusantara
+    validations:
+      required: true
+
+  - type: dropdown
+    id: pack_type
+    attributes:
+      label: Tipe Pack
+      description: Pilih `blocklist` untuk daftar eksternal HTTPS, atau `rule_pack` untuk kumpulan domain langsung.
+      options:
+        - blocklist
+        - rule_pack
+    validations:
+      required: true
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Kategori
+      options:
+        - judi_online
+        - pornografi
+        - malware_phishing
+        - sosmed
+        - game
+        - streaming
+        - lainnya
+    validations:
+      required: true
+
+  - type: dropdown
+    id: rule_type
+    attributes:
+      label: Tipe Aturan (khusus rule_pack)
+      description: Abaikan jika memilih `blocklist`.
+      options:
+        - custom
+        - blacklist
+        - whitelist
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Deskripsi
+      description: Jelaskan secara singkat fungsi dan cakupan pack ini (10-300 karakter).
+      placeholder: Kumpulan domain judi online terbaru di Indonesia yang dikurasi komunitas.
+    validations:
+      required: true
+
+  - type: input
+    id: tags
+    attributes:
+      label: Tags
+      description: Pisahkan dengan koma (maksimal 8 tag).
+      placeholder: indonesia, judol, komunitas
+    validations:
+      required: false
+
+  - type: input
+    id: source_url
+    attributes:
+      label: URL Sumber Blocklist (wajib jika blocklist)
+      description: Harus URL HTTPS yang mengarah langsung ke file hosts/adblock/domain polos.
+      placeholder: https://raw.githubusercontent.com/user/repo/main/hosts.txt
+    validations:
+      required: false
+
+  - type: textarea
+    id: domains
+    attributes:
+      label: Daftar Domain (wajib jika rule_pack)
+      description: Masukkan 1 domain per baris (tanpa http/https).
+      placeholder: |
+        contoh-situs1.com
+        contoh-situs2.net
+    validations:
+      required: false
+
+  - type: input
+    id: homepage
+    attributes:
+      label: Homepage / URL Referensi (opsional)
+      placeholder: https://github.com/user/repo
+    validations:
+      required: false

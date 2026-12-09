@@ -1,6 +1,7 @@
 pub mod alerts;
 pub mod devices;
 pub mod events;
+pub mod marketplace;
 pub mod models;
 pub mod rules;
 
@@ -208,5 +209,43 @@ mod tests {
 
         assert!(devices::delete_device(&pool, dev2.id).await.unwrap());
         assert!(devices::get_device_by_id(&pool, dev2.id).await.unwrap().is_none());
+
+        // 5. Marketplace pack tracking & rule_pack cleanup
+        let inst = marketplace::upsert_installed(
+            &pool,
+            "whitelist-edukasi-bank-id",
+            "Whitelist Edukasi",
+            "rule_pack",
+            "lainnya",
+            "1.0.0",
+            "WaLMaN-s",
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(inst.pack_id, "whitelist-edukasi-bank-id");
+        let note = format!(
+            "{} Whitelist Edukasi",
+            marketplace::marketplace_rule_note_prefix("whitelist-edukasi-bank-id")
+        );
+        rules::upsert_domain_rule(&pool, "kemdikbud.go.id", "lainnya", "whitelist", Some(&note))
+            .await
+            .unwrap();
+        assert_eq!(
+            marketplace::count_domain_rules_for_pack(&pool, "whitelist-edukasi-bank-id")
+                .await
+                .unwrap(),
+            1
+        );
+        assert_eq!(
+            marketplace::delete_domain_rules_for_pack(&pool, "whitelist-edukasi-bank-id")
+                .await
+                .unwrap(),
+            1
+        );
+        assert!(marketplace::delete_installed(&pool, "whitelist-edukasi-bank-id")
+            .await
+            .unwrap());
     }
 }

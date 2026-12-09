@@ -129,6 +129,20 @@ pub struct BlocklistSource {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+pub struct MarketplaceInstalled {
+    pub pack_id: String,
+    pub name: String,
+    pub pack_type: String,
+    pub category: String,
+    pub version: String,
+    pub author: String,
+    pub source_url: Option<String>,
+    pub blocklist_source_id: Option<i64>,
+    pub installed_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 pub struct Schedule {
     pub id: i64,
     pub category: String,

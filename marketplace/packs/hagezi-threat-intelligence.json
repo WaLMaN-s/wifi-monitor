@@ -1,0 +1,14 @@
+{
+  "id": "hagezi-threat-intelligence",
+  "name": "HaGeZi Threat Intelligence (Mini)",
+  "version": "1.0.0",
+  "type": "blocklist",
+  "category": "malware_phishing",
+  "author": "hagezi",
+  "description": "Proteksi domain malware, phishing, scam, dan cryptojacking versi ringan untuk jaringan rumah.",
+  "tags": ["malware", "phishing", "keamanan", "hagezi"],
+  "verified": true,
+  "source_url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/tif.mini.txt",
+  "homepage": "https://github.com/hagezi/dns-blocklists",
+  "updated_at": "2026-12-09T00:00:00Z"
+}

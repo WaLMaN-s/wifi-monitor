@@ -16,6 +16,7 @@ import { Aturan } from './pages/Aturan';
 import { Beranda } from './pages/Beranda';
 import { FeedLive } from './pages/FeedLive';
 import { Login } from './pages/Login';
+import { Marketplace } from './pages/Marketplace';
 import { Perangkat } from './pages/Perangkat';
 
 const BASE_TITLE = 'Monitor WiFi';
@@ -161,6 +162,7 @@ const AuthenticatedShell: React.FC<{ username: string; onLogout: () => void }> =
           <Route path="/perangkat" element={<Perangkat />} />
           <Route path="/perangkat/:id" element={<Perangkat />} />
           <Route path="/alert" element={<AlertPage onUnreadChange={setUnreadCount} />} />
+          <Route path="/marketplace" element={<Marketplace />} />
           <Route path="/aturan" element={<Aturan onSettingsUpdated={loadPreferences} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

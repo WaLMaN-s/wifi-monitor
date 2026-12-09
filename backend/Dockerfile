@@ -34,6 +34,7 @@ COPY --from=backend-builder /build/target/release/wifi-monitor-backend /usr/loca
 COPY --from=frontend-builder /frontend/dist /app/frontend/dist
 COPY backend/migrations /app/migrations
 COPY config /app/config
+COPY marketplace /app/marketplace
 
 RUN mkdir -p /app/data/blocklists
 

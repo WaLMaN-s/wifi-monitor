@@ -110,6 +110,37 @@ pub async fn download_and_cache_all(
     Ok((ok_count, err_count))
 }
 
+pub async fn download_single_source_by_id(
+    pool: &SqlitePool,
+    cache_dir: &Path,
+    timeout_secs: u64,
+    source_id: i64,
+) -> Result<usize> {
+    if !cache_dir.exists() {
+        fs::create_dir_all(cache_dir)?;
+    }
+    let sources = rules::list_blocklist_sources(pool).await?;
+    let Some(src) = sources.into_iter().find(|s| s.id == source_id) else {
+        anyhow::bail!("Sumber blocklist ID {} tidak ditemukan", source_id);
+    };
+    let client = Client::builder()
+        .timeout(Duration::from_secs(timeout_secs.max(10)))
+        .user_agent("wifi-monitor-rumah/0.1")
+        .build()?;
+    match download_single(&client, &src, cache_dir).await {
+        Ok(domain_count) => {
+            let _ =
+                rules::update_blocklist_result(pool, src.id, Some(domain_count as i64), None).await;
+            Ok(domain_count)
+        }
+        Err(e) => {
+            let msg = format!("{}", e);
+            let _ = rules::update_blocklist_result(pool, src.id, None, Some(&msg)).await;
+            Err(e)
+        }
+    }
+}
+
 async fn download_single(
     client: &Client,
     src: &BlocklistSource,

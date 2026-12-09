@@ -1,0 +1,256 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-09T15:37:34Z",
+  "repository": "https://github.com/WaLMaN-s/wifi-monitor",
+  "total_packs": 10,
+  "packs": [
+    {
+      "id": "mode-anak-game-populer",
+      "name": "Paket Pantau Game Online Populer",
+      "version": "1.0.0",
+      "type": "rule_pack",
+      "category": "game",
+      "author": "WaLMaN-s",
+      "description": "Pantau aktivitas game online populer seperti Roblox, Mobile Legends, Garena, Steam, Epic Games, dan Minecraft.",
+      "tags": [
+        "game",
+        "anak",
+        "roblox",
+        "mobile-legends"
+      ],
+      "verified": true,
+      "updated_at": "2026-12-09T00:00:00Z",
+      "homepage": "https://github.com/WaLMaN-s/wifi-monitor",
+      "rule_type": "custom",
+      "domains": [
+        "epicgames.com",
+        "garena.com",
+        "minecraft.net",
+        "mobilelegends.com",
+        "moonton.com",
+        "pubgmobile.com",
+        "rbxcdn.com",
+        "riotgames.com",
+        "roblox.com",
+        "steamcommunity.com",
+        "steampowered.com"
+      ],
+      "domain_count": 11
+    },
+    {
+      "id": "hagezi-gambling-pro",
+      "name": "HaGeZi Gambling Blocklist",
+      "version": "1.0.0",
+      "type": "blocklist",
+      "category": "judi_online",
+      "author": "hagezi",
+      "description": "Daftar blokir situs judi, kasino online, dan taruhan global yang diperbarui rutin oleh HaGeZi.",
+      "tags": [
+        "gambling",
+        "judol",
+        "global",
+        "hagezi"
+      ],
+      "verified": true,
+      "updated_at": "2026-12-09T00:00:00Z",
+      "homepage": "https://github.com/hagezi/dns-blocklists",
+      "source_url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/gambling.txt"
+    },
+    {
+      "id": "judol-indonesia-komunitas",
+      "name": "Komunitas Judol Indonesia",
+      "version": "1.0.0",
+      "type": "blocklist",
+      "category": "judi_online",
+      "author": "WaLMaN-s",
+      "description": "Daftar domain judi online, slot gacor, dan situs taruhan lokal Indonesia yang dikurasi komunitas.",
+      "tags": [
+        "indonesia",
+        "judol",
+        "slot",
+        "komunitas"
+      ],
+      "verified": true,
+      "updated_at": "2026-12-09T00:00:00Z",
+      "homepage": "https://github.com/hantamjudol/blocklist",
+      "source_url": "https://raw.githubusercontent.com/hantamjudol/blocklist/main/hosts.txt"
+    },
+    {
+      "id": "whitelist-edukasi-bank-id",
+      "name": "Whitelist Edukasi, Bank & Layanan Publik ID",
+      "version": "1.0.0",
+      "type": "rule_pack",
+      "category": "lainnya",
+      "author": "WaLMaN-s",
+      "description": "Daftar putih domain edukasi, perbankan Indonesia, dan layanan publik agar tidak terkena false-positive saat pemantauan.",
+      "tags": [
+        "whitelist",
+        "indonesia",
+        "edukasi",
+        "bank"
+      ],
+      "verified": true,
+      "updated_at": "2026-12-09T00:00:00Z",
+      "homepage": "https://github.com/WaLMaN-s/wifi-monitor",
+      "rule_type": "whitelist",
+      "domains": [
+        "bankbsi.co.id",
+        "bankmandiri.co.id",
+        "bca.co.id",
+        "bni.co.id",
+        "bpjs-kesehatan.go.id",
+        "brainly.co.id",
+        "bri.co.id",
+        "kemdikbud.go.id",
+        "khanacademy.org",
+        "klikbca.com",
+        "pajak.go.id",
+        "ruangguru.com",
+        "satusehat.kemkes.go.id",
+        "zenius.net"
+      ],
+      "domain_count": 14
+    },
+    {
+      "id": "hagezi-doh-vpn-bypass",
+      "name": "Anti-Bypass DoH, VPN & Proxy",
+      "version": "1.0.0",
+      "type": "blocklist",
+      "category": "malware_phishing",
+      "author": "hagezi",
+      "description": "Mendeteksi dan mencegah perangkat melewati pemantauan DNS lokal lewat DNS-over-HTTPS (DoH), proxy, atau VPN gratis.",
+      "tags": [
+        "anti-bypass",
+        "doh",
+        "vpn",
+        "proxy"
+      ],
+      "verified": true,
+      "updated_at": "2026-12-09T00:00:00Z",
+      "homepage": "https://github.com/hagezi/dns-blocklists",
+      "source_url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/doh-vpn-proxy-bypass.txt"
+    },
+    {
+      "id": "hagezi-threat-intelligence",
+      "name": "HaGeZi Threat Intelligence (Mini)",
+      "version": "1.0.0",
+      "type": "blocklist",
+      "category": "malware_phishing",
+      "author": "hagezi",
+      "description": "Proteksi domain malware, phishing, scam, dan cryptojacking versi ringan untuk jaringan rumah.",
+      "tags": [
+        "malware",
+        "phishing",
+        "keamanan",
+        "hagezi"
+      ],
+      "verified": true,
+      "updated_at": "2026-12-09T00:00:00Z",
+      "homepage": "https://github.com/hagezi/dns-blocklists",
+      "source_url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/tif.mini.txt"
+    },
+    {
+      "id": "oisd-nsfw-small",
+      "name": "OISD NSFW Small",
+      "version": "1.0.0",
+      "type": "blocklist",
+      "category": "pornografi",
+      "author": "oisd",
+      "description": "Daftar domain konten dewasa (NSFW) ringan dari OISD dengan minim false-positive, cocok untuk Raspberry Pi.",
+      "tags": [
+        "nsfw",
+        "pornografi",
+        "ringan",
+        "oisd"
+      ],
+      "verified": true,
+      "updated_at": "2026-12-09T00:00:00Z",
+      "homepage": "https://oisd.nl",
+      "source_url": "https://nsfw-small.oisd.nl/"
+    },
+    {
+      "id": "stevenblack-porn-hosts",
+      "name": "StevenBlack Porn Extension",
+      "version": "1.0.0",
+      "type": "blocklist",
+      "category": "pornografi",
+      "author": "StevenBlack",
+      "description": "Ekstensi hosts StevenBlack khusus kategori pornografi yang banyak dipakai untuk filter jaringan rumah.",
+      "tags": [
+        "pornografi",
+        "hosts",
+        "stevenblack",
+        "keluarga"
+      ],
+      "verified": true,
+      "updated_at": "2026-12-09T00:00:00Z",
+      "homepage": "https://github.com/StevenBlack/hosts",
+      "source_url": "https://raw.githubusercontent.com/StevenBlack/hosts/master/alternates/porn-only/hosts"
+    },
+    {
+      "id": "mode-belajar-sosmed-focus",
+      "name": "Paket Pantau Media Sosial & Video Pendek",
+      "version": "1.0.0",
+      "type": "rule_pack",
+      "category": "sosmed",
+      "author": "WaLMaN-s",
+      "description": "Kumpulan domain media sosial populer (TikTok, Instagram, Facebook, X, Threads, Reddit) untuk pemantauan jam belajar anak.",
+      "tags": [
+        "sosmed",
+        "belajar",
+        "parental",
+        "tiktok"
+      ],
+      "verified": true,
+      "updated_at": "2026-12-09T00:00:00Z",
+      "homepage": "https://github.com/WaLMaN-s/wifi-monitor",
+      "rule_type": "custom",
+      "domains": [
+        "facebook.com",
+        "fbcdn.net",
+        "instagram.com",
+        "musical.ly",
+        "reddit.com",
+        "snapchat.com",
+        "threads.net",
+        "tiktok.com",
+        "tiktokv.com",
+        "twitter.com",
+        "x.com"
+      ],
+      "domain_count": 11
+    },
+    {
+      "id": "streaming-hiburan-pack",
+      "name": "Paket Pantau Streaming & Hiburan",
+      "version": "1.0.0",
+      "type": "rule_pack",
+      "category": "streaming",
+      "author": "WaLMaN-s",
+      "description": "Daftar domain platform streaming video populer (Netflix, Vidio, Viu, Disney+, Twitch, Bilibili, Crunchyroll).",
+      "tags": [
+        "streaming",
+        "hiburan",
+        "video",
+        "netflix"
+      ],
+      "verified": true,
+      "updated_at": "2026-12-09T00:00:00Z",
+      "homepage": "https://github.com/WaLMaN-s/wifi-monitor",
+      "rule_type": "custom",
+      "domains": [
+        "bilibili.tv",
+        "crunchyroll.com",
+        "disneyplus.com",
+        "iq.com",
+        "netflix.com",
+        "nflxvideo.net",
+        "twitch.tv",
+        "vidio.com",
+        "viu.com",
+        "wetv.vip"
+      ],
+      "domain_count": 10
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "id": "stevenblack-porn-hosts",
+  "name": "StevenBlack Porn Extension",
+  "version": "1.0.0",
+  "type": "blocklist",
+  "category": "pornografi",
+  "author": "StevenBlack",
+  "description": "Ekstensi hosts StevenBlack khusus kategori pornografi yang banyak dipakai untuk filter jaringan rumah.",
+  "tags": ["pornografi", "hosts", "stevenblack", "keluarga"],
+  "verified": true,
+  "source_url": "https://raw.githubusercontent.com/StevenBlack/hosts/master/alternates/porn-only/hosts",
+  "homepage": "https://github.com/StevenBlack/hosts",
+  "updated_at": "2026-12-09T00:00:00Z"
+}

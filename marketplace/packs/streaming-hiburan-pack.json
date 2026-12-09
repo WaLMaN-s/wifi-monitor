@@ -1,0 +1,26 @@
+{
+  "id": "streaming-hiburan-pack",
+  "name": "Paket Pantau Streaming & Hiburan",
+  "version": "1.0.0",
+  "type": "rule_pack",
+  "rule_type": "custom",
+  "category": "streaming",
+  "author": "WaLMaN-s",
+  "description": "Daftar domain platform streaming video populer (Netflix, Vidio, Viu, Disney+, Twitch, Bilibili, Crunchyroll).",
+  "tags": ["streaming", "hiburan", "video", "netflix"],
+  "verified": true,
+  "homepage": "https://github.com/WaLMaN-s/wifi-monitor",
+  "domains": [
+    "netflix.com",
+    "nflxvideo.net",
+    "vidio.com",
+    "viu.com",
+    "disneyplus.com",
+    "wetv.vip",
+    "iq.com",
+    "twitch.tv",
+    "bilibili.tv",
+    "crunchyroll.com"
+  ],
+  "updated_at": "2026-12-09T00:00:00Z"
+}
