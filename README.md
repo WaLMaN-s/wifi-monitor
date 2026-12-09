@@ -22,7 +22,7 @@ Aplikasi pemantauan aktivitas DNS per perangkat di jaringan WiFi secara lokal (t
 
 ## Cara Kerja & Arsitektur (Dengan Hardware Tambahan)
 
-![Cara Kerja Monitor WiFi dengan Router OpenWrt dan Raspberry Pi](docs/images/arsitektur-hardware.jpg)
+![Cara Kerja Monitor WiFi dengan Router OpenWrt dan Raspberry Pi](docs/images/cara-kerja-monitor-wifi.jpg)
 
 1. **Modem ISP (`ZTE F660`) → Router Kedua (`OpenWrt`):** Terhubung lewat kabel LAN ke port WAN router OpenWrt. Router OpenWrt menjadi WiFi utama dan membagikan konfigurasi DHCP dengan alamat DNS diarahkan ke server pemantau.
 2. **Trafik Internet vs Query DNS:** Trafik internet utama (YouTube, streaming, game, unduhan) tetap mengalir **langsung** lewat Router OpenWrt sehingga kecepatan internet tidak terbebani. Hanya **query DNS (port 53)** yang mampir ke **Raspberry Pi / Laptop Server**.

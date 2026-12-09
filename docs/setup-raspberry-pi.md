@@ -4,7 +4,7 @@ Panduan ini menjelaskan cara memasang **Monitor WiFi** pada **Raspberry Pi** (Pi
 
 Semua image Docker yang digunakan proyek ini (`adguard/adguardhome`, `node:22-alpine`, `rust:bookworm`, `debian:bookworm-slim`) sudah mendukung arsitektur **ARM64**.
 
-![Cara Kerja Monitor WiFi dengan Router OpenWrt dan Raspberry Pi](images/arsitektur-hardware.jpg)
+![Cara Kerja Monitor WiFi dengan Router OpenWrt dan Raspberry Pi](images/cara-kerja-monitor-wifi.jpg)
 
 ---
 
