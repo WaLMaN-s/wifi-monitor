@@ -1,0 +1,192 @@
+name: PR Guard Bot
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened, edited]
+
+concurrency:
+  group: pr-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-policy-check:
+    name: Cek Kebijakan Branch & File PR
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout PR
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validasi Branch, Judul PR & File Terlarang
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          set -euo pipefail
+          ERRORS=0
+
+          echo "Branch sumber: $HEAD_REF -> main"
+          if [ "$HEAD_REF" = "main" ]; then
+            echo "::error::PR tidak boleh berasal dari branch main."
+            ERRORS=1
+          fi
+
+          if [ ${#PR_TITLE} -lt 5 ]; then
+            echo "::error::Judul PR terlalu singkat (minimal 5 karakter)."
+            ERRORS=1
+          fi
+
+          CHANGED_FILES=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+          echo "File yang diubah:"
+          echo "$CHANGED_FILES"
+
+          # Tolak file rahasia atau build artifact yang tidak boleh masuk repo
+          FORBIDDEN=$(echo "$CHANGED_FILES" | grep -E '(^|/)\.env$|(^|/)\.env\.local$|(^|/)node_modules/|(^|/)target/|\.db$|\.sqlite$' || true)
+          if [ -n "$FORBIDDEN" ]; then
+            echo "::error::Terdeteksi file sensitif atau artefak build dalam PR:"
+            echo "$FORBIDDEN"
+            ERRORS=1
+          fi
+
+          exit $ERRORS
+
+  frontend-check:
+    name: Cek Build Frontend
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout PR
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install & Build Frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+  backend-check:
+    name: Cek Compile & Test Backend
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout PR
+        uses: actions/checkout@v4
+
+      - name: Setup Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo Build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+
+      - name: Jalankan Unit Test Backend
+        working-directory: backend
+        run: cargo test
+
+  bot-report:
+    name: Laporan Bot PR Guard
+    needs: [pr-policy-check, frontend-check, backend-check]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Komentar Status & Label PR oleh Bot
+        uses: actions/github-script@v7
+        env:
+          RES_POLICY: ${{ needs.pr-policy-check.result }}
+          RES_FRONTEND: ${{ needs.frontend-check.result }}
+          RES_BACKEND: ${{ needs.backend-check.result }}
+          HEAD_REF: ${{ github.head_ref }}
+        with:
+          script: |
+            const marker = '<!-- wifi-monitor-pr-guard-bot -->';
+            const policy = process.env.RES_POLICY;
+            const frontend = process.env.RES_FRONTEND;
+            const backend = process.env.RES_BACKEND;
+            const headRef = process.env.HEAD_REF;
+
+            const icon = (r) => (r === 'success' ? '✅ Lulus' : r === 'skipped' ? '⏭️ Dilewati' : '❌ Gagal');
+            const allPassed = policy === 'success' && frontend === 'success' && backend === 'success';
+
+            const body = [
+              marker,
+              '## 🤖 Monitor WiFi PR Guard Bot',
+              '',
+              `**Alur Branch:** \`${headRef}\` → \`main\``,
+              `**Keputusan Bot:** ${allPassed ? '✅ **SIAP DI-MERGE** — Semua pengecekan lulus.' : '❌ **DITAHAN** — Perbaiki error sebelum merge ke `main`.'}`,
+              '',
+              '| Pengecekan | Status |',
+              '|---|---|',
+              `| Kebijakan PR & Keamanan File | ${icon(policy)} |`,
+              `| Build Frontend (TypeScript + Vite) | ${icon(frontend)} |`,
+              `| Build & Unit Test Backend (Rust) | ${icon(backend)} |`,
+              '',
+              allPassed
+                ? '_Semua cek otomatis lulus. Maintainer sekarang dapat melakukan **Merge Pull Request** ke `main`._'
+                : '_Push commit perbaikan ke branch ini; bot akan otomatis mengecek ulang._',
+            ].join('\n');
+
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+            });
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+            }
+
+            const addLabel = allPassed ? 'bot:siap-merge' : 'bot:perlu-perbaikan';
+            const delLabel = allPassed ? 'bot:perlu-perbaikan' : 'bot:siap-merge';
+            try {
+              await github.rest.issues.removeLabel({ owner, repo, issue_number, name: delLabel });
+            } catch (_) {}
+
+            try {
+              await github.rest.issues.addLabels({
+                owner,
+                repo,
+                issue_number,
+                labels: [addLabel],
+              });
+            } catch (_) {}
+
+            if (!allPassed) {
+              core.setFailed('Salah satu cek PR Guard Bot gagal.');
+            }
