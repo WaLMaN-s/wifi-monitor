@@ -32,6 +32,8 @@ dedup_window_minutes = 10
 default_days = 30
 # Interval pembersihan data lama (jam)
 cleanup_interval_hours = 1
+# Batas baris log DNS per perangkat; jika mencapai batas ini, log perangkat otomatis dihapus (0 = nonaktif)
+max_logs_per_device = 500
 
 [blocklists]
 # Interval pembaruan blocklist otomatis (jam, minimal 1x sehari = 24 jam)

@@ -252,7 +252,7 @@ async fn run_processor_loop(
         )
         .await
         {
-            Ok((ev, _)) => {
+            Ok((ev, inserted)) => {
                 {
                     let mut h = state.health.write().await;
                     h.total_processed += 1;
@@ -276,6 +276,34 @@ async fn run_processor_loop(
                 state.broadcast(WsMessage::DnsEvent(ws_ev));
 
                 alerts::evaluate_dns_event(&state, &tg_tx, &device, &ev, &class_res).await;
+
+                if inserted {
+                    let max_logs = state.config.retention.max_logs_per_device;
+                    match events::clear_device_events_if_limit_reached(
+                        &state.db,
+                        device.id,
+                        max_logs,
+                    )
+                    .await
+                    {
+                        Ok(deleted) if deleted > 0 => {
+                            tracing::info!(
+                                device_id = device.id,
+                                deleted = deleted,
+                                limit = max_logs,
+                                "Log perangkat mencapai batas maksimum, otomatis dihapus"
+                            );
+                        }
+                        Err(e) => {
+                            tracing::warn!(
+                                device_id = device.id,
+                                error = %e,
+                                "Gagal menjalankan auto-hapus log perangkat"
+                            );
+                        }
+                        _ => {}
+                    }
+                }
             }
             Err(e) => {
                 tracing::warn!(domain = %q.domain, error = %e, "Gagal mencatat dns_event");

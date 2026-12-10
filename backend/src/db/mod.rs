@@ -208,5 +208,70 @@ mod tests {
 
         assert!(devices::delete_device(&pool, dev2.id).await.unwrap());
         assert!(devices::get_device_by_id(&pool, dev2.id).await.unwrap().is_none());
+
+        // 5. mark_domain_alerts_read marks exact + subdomain alerts read without touching other domains
+        let (dev_a, _) =
+            devices::upsert_device_from_query(&pool, "192.168.2.60", None, None, None, &t1)
+                .await
+                .unwrap();
+        let (dev_b, _) =
+            devices::upsert_device_from_query(&pool, "192.168.2.61", None, None, None, &t1)
+                .await
+                .unwrap();
+
+        alerts::upsert_category_alert(&pool, dev_a.id, "lainnya", "safe.example.com", "none", "m1", &t1, 10)
+            .await
+            .unwrap();
+        alerts::upsert_category_alert(&pool, dev_a.id, "lainnya", "cdn.safe.example.com", "none", "m2", &t1, 10)
+            .await
+            .unwrap();
+        alerts::upsert_category_alert(&pool, dev_a.id, "lainnya", "other.example.net", "none", "m3", &t1, 10)
+            .await
+            .unwrap();
+        assert_eq!(alerts::unread_count(&pool).await.unwrap(), 3);
+        let cleared_alerts = alerts::mark_domain_alerts_read(&pool, "safe.example.com")
+            .await
+            .unwrap();
+        assert_eq!(cleared_alerts, 2);
+        assert_eq!(alerts::unread_count(&pool).await.unwrap(), 1);
+
+        // 6. Auto-clear per device when log rows reach limit (500) without affecting other devices
+        events::record_dns_event(&pool, dev_b.id, "192.168.2.61", "keep.example.com", "A", "lainnya", "allowed", "none", &t1, 0)
+            .await
+            .unwrap();
+        for i in 0..499 {
+            let dom = format!("d{}.example.com", i);
+            events::record_dns_event(&pool, dev_a.id, "192.168.2.60", &dom, "A", "lainnya", "allowed", "none", &t1, 0)
+                .await
+                .unwrap();
+        }
+        assert_eq!(
+            events::clear_device_events_if_limit_reached(&pool, dev_a.id, 500)
+                .await
+                .unwrap(),
+            0
+        );
+        // 500th log triggers auto-clear for dev_a only
+        events::record_dns_event(&pool, dev_a.id, "192.168.2.60", "d499.example.com", "A", "lainnya", "allowed", "none", &t1, 0)
+            .await
+            .unwrap();
+        assert_eq!(
+            events::clear_device_events_if_limit_reached(&pool, dev_a.id, 500)
+                .await
+                .unwrap(),
+            500
+        );
+        let (cnt_a,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM dns_events WHERE device_id = ?")
+            .bind(dev_a.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        let (cnt_b,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM dns_events WHERE device_id = ?")
+            .bind(dev_b.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(cnt_a, 0);
+        assert_eq!(cnt_b, 1);
     }
 }

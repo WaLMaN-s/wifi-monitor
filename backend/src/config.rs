@@ -50,6 +50,12 @@ pub struct AlertsConfig {
 pub struct RetentionConfig {
     pub default_days: i64,
     pub cleanup_interval_hours: u64,
+    #[serde(default = "default_max_logs_per_device")]
+    pub max_logs_per_device: i64,
+}
+
+fn default_max_logs_per_device() -> i64 {
+    500
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -279,6 +285,7 @@ fn default_file_config(config_dir: &Path) -> FileConfig {
         retention: RetentionConfig {
             default_days: 30,
             cleanup_interval_hours: 1,
+            max_logs_per_device: default_max_logs_per_device(),
         },
         blocklists: BlocklistsConfig {
             update_interval_hours: 24,

@@ -467,7 +467,8 @@ const DeviceDetailView: React.FC<{ deviceId: number; onBack: () => void }> = ({
               Baris log perangkat:{' '}
               <strong className="font-mono text-[#1f2328]">
                 {detail.stored_rows.toLocaleString('id-ID')}
-              </strong>
+              </strong>{' '}
+              <span className="text-[11px] text-[#6e7781]">/ 500 (auto-hapus)</span>
             </span>
             <span>
               Ukuran DB server:{' '}

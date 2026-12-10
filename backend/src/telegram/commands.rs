@@ -181,6 +181,19 @@ pub async fn send_alert_notification(
     if !is_telegram_enabled(state).await {
         return;
     }
+    if matches!(alert.alert_type.as_str(), "category" | "bypass") {
+        let is_wl = {
+            let clf = state.classifier.read().await;
+            clf.is_whitelisted(&alert.domain)
+        };
+        if is_wl {
+            tracing::debug!(
+                domain = %alert.domain,
+                "Melewati notifikasi Telegram karena domain sudah masuk whitelist"
+            );
+            return;
+        }
+    }
     let chat_ids = resolve_allowed_chat_ids(state).await;
     if chat_ids.is_empty() {
         return;
@@ -360,6 +373,7 @@ async fn handle_callback(
                 let _ = classifier::reload_classifier(&state.db, &state.config, &state.classifier)
                     .await;
                 let _ = alerts::mark_read(&state.db, alert_id).await;
+                let _ = alerts::mark_domain_alerts_read(&state.db, &alert.domain).await;
                 if let Ok(unread) = alerts::unread_count(&state.db).await {
                     state.broadcast(WsMessage::UnreadCount(unread));
                 }
@@ -373,7 +387,7 @@ async fn handle_callback(
                     .send_message(
                         chat_id,
                         &format!(
-                            "✅ Domain <code>{}</code> ditandai aman (masuk whitelist).",
+                            "✅ Domain <code>{}</code> ditandai aman (masuk whitelist). Notifikasi untuk domain ini tidak akan muncul lagi.",
                             html_escape(&alert.domain)
                         ),
                         Some(ReplyMarkup::Inline(kb)),

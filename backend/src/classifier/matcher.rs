@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClassificationResult {
     pub category: String,
-    pub source: String, // "manual" | "blocklist" | "keyword" | "none"
+    pub source: String, // "whitelist" | "manual" | "blocklist" | "keyword" | "none"
 }
 
 #[derive(Debug, Default)]
@@ -184,7 +184,7 @@ impl Classifier {
         if self.matches_domain_set(&domain, &self.whitelist) {
             return ClassificationResult {
                 category: "lainnya".to_string(),
-                source: "manual".to_string(),
+                source: "whitelist".to_string(),
             };
         }
 
@@ -229,6 +229,11 @@ impl Classifier {
             category: "lainnya".to_string(),
             source: "none".to_string(),
         }
+    }
+
+    pub fn is_whitelisted(&self, raw_domain: &str) -> bool {
+        let domain = normalize_domain(raw_domain);
+        !domain.is_empty() && self.matches_domain_set(&domain, &self.whitelist)
     }
 
     fn matches_domain_set(&self, domain: &str, set: &HashSet<String>) -> bool {
@@ -322,9 +327,12 @@ mod tests {
             clf.classify("pornhub-mirror-safe.org"),
             ClassificationResult {
                 category: "lainnya".to_string(),
-                source: "manual".to_string(),
+                source: "whitelist".to_string(),
             }
         );
+        assert!(clf.is_whitelisted("pornhub-mirror-safe.org"));
+        assert!(clf.is_whitelisted("cdn.sub.safe-example.com."));
+        assert!(!clf.is_whitelisted("badporn.com"));
         assert_eq!(
             clf.classify("m.youtube.com"),
             ClassificationResult {
