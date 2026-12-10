@@ -40,3 +40,4 @@ services:
     volumes:
       - ./data/backend:/app/data
       - ./config:/app/config
+      - /var/run/docker.sock:/var/run/docker.sock:ro

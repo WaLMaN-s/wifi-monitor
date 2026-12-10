@@ -8,6 +8,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  Server,
   Sliders,
   Sun,
   X,
@@ -37,6 +38,7 @@ const NAV_ITEMS = [
   { to: '/feed', label: 'Feed Live', icon: Activity },
   { to: '/perangkat', label: 'Perangkat', icon: Laptop },
   { to: '/alert', label: 'Alert', icon: BellRing },
+  { to: '/server', label: 'Server', icon: Server },
   { to: '/aturan', label: 'Aturan & Laporan', icon: Sliders },
 ];
 
