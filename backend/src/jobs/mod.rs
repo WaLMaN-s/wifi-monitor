@@ -60,6 +60,19 @@ async fn run_retention_once(state: &AppState) {
     }
 
     let _ = alerts::delete_old_read_alerts(&state.db, &cutoff).await;
+
+    let max_logs = state.config.retention.max_logs_per_device;
+    match events::clear_all_devices_over_limit(&state.db, max_logs).await {
+        Ok(deleted) if deleted > 0 => {
+            tracing::info!(
+                deleted = deleted,
+                max_logs_per_device = max_logs,
+                "Auto-hapus log perangkat yang mencapai batas selesai"
+            );
+        }
+        Err(e) => tracing::warn!(error = %e, "Gagal membersihkan log perangkat yang melebihi batas"),
+        _ => {}
+    }
 }
 
 pub async fn run_blocklist_refresh_once(state: &AppState) {

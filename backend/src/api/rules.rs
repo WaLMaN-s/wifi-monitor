@@ -1,9 +1,9 @@
 use crate::{
     classifier,
-    db::rules,
+    db::{alerts, rules},
     error::{AppError, AppResult},
     jobs,
-    state::AppState,
+    state::{AppState, WsMessage},
     telegram::commands::resolve_allowed_chat_ids,
 };
 use axum::{
@@ -146,6 +146,13 @@ pub async fn add_domain_rule(
     classifier::reload_classifier(&state.db, &state.config, &state.classifier)
         .await
         .map_err(AppError::Internal)?;
+
+    if body.rule_type == "whitelist" {
+        let _ = alerts::mark_domain_alerts_read(&state.db, &pattern).await;
+        if let Ok(unread) = alerts::unread_count(&state.db).await {
+            state.broadcast(WsMessage::UnreadCount(unread));
+        }
+    }
 
     Ok(Json(created))
 }

@@ -38,6 +38,12 @@ pub async fn evaluate_dns_event(
         return;
     }
 
+    // Domain yang sudah ditandai aman (whitelist) tidak boleh memicu alert/notifikasi apa pun,
+    // termasuk jika notifikasi kategori "lainnya" atau deteksi bypass DoH sedang aktif.
+    if class_res.source == "whitelist" {
+        return;
+    }
+
     // Deteksi canary DoH / Private Relay (FR-27, FR-29)
     let dom_lower = event.domain.to_ascii_lowercase();
     if state

@@ -306,3 +306,55 @@ pub async fn delete_events_older_than(
         .await?;
     Ok(res.rows_affected())
 }
+
+/// Jika jumlah baris log DNS untuk satu perangkat mencapai `limit` (default 500),
+/// hapus seluruh log perangkat tersebut secara otomatis agar database tetap ringan.
+pub async fn clear_device_events_if_limit_reached(
+    pool: &SqlitePool,
+    device_id: i64,
+    limit: i64,
+) -> Result<u64, sqlx::Error> {
+    if limit <= 0 {
+        return Ok(0);
+    }
+    let (count,): (i64,) =
+        sqlx::query_as("SELECT COUNT(*) FROM dns_events WHERE device_id = ?")
+            .bind(device_id)
+            .fetch_one(pool)
+            .await?;
+
+    if count >= limit {
+        let res = sqlx::query("DELETE FROM dns_events WHERE device_id = ?")
+            .bind(device_id)
+            .execute(pool)
+            .await?;
+        return Ok(res.rows_affected());
+    }
+    Ok(0)
+}
+
+/// Bersihkan log perangkat mana pun yang sudah mencapai/melebihi `limit` baris (dipakai saat startup & job retensi).
+pub async fn clear_all_devices_over_limit(
+    pool: &SqlitePool,
+    limit: i64,
+) -> Result<u64, sqlx::Error> {
+    if limit <= 0 {
+        return Ok(0);
+    }
+    let device_ids: Vec<(i64,)> = sqlx::query_as(
+        "SELECT device_id FROM dns_events GROUP BY device_id HAVING COUNT(*) >= ?",
+    )
+    .bind(limit)
+    .fetch_all(pool)
+    .await?;
+
+    let mut total_deleted = 0u64;
+    for (dev_id,) in device_ids {
+        let res = sqlx::query("DELETE FROM dns_events WHERE device_id = ?")
+            .bind(dev_id)
+            .execute(pool)
+            .await?;
+        total_deleted += res.rows_affected();
+    }
+    Ok(total_deleted)
+}

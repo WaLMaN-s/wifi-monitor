@@ -219,6 +219,20 @@ pub async fn mark_read(pool: &SqlitePool, alert_id: i64) -> Result<bool, sqlx::E
     Ok(res.rows_affected() > 0)
 }
 
+pub async fn mark_domain_alerts_read(pool: &SqlitePool, domain: &str) -> Result<u64, sqlx::Error> {
+    let clean = domain.trim().trim_end_matches('.').to_ascii_lowercase();
+    let suffix_pattern = format!("%.{}", clean);
+    let res = sqlx::query(
+        "UPDATE alerts SET is_read = 1
+         WHERE is_read = 0 AND (LOWER(domain) = ? OR LOWER(domain) LIKE ?)",
+    )
+    .bind(&clean)
+    .bind(&suffix_pattern)
+    .execute(pool)
+    .await?;
+    Ok(res.rows_affected())
+}
+
 pub async fn mark_all_read(pool: &SqlitePool) -> Result<u64, sqlx::Error> {
     let res = sqlx::query("UPDATE alerts SET is_read = 1 WHERE is_read = 0")
         .execute(pool)
