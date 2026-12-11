@@ -185,7 +185,11 @@ const AuthenticatedShell: React.FC<{ username: string; onLogout: () => void }> =
           <Route path="/perangkat" element={<Perangkat />} />
           <Route path="/perangkat/:id" element={<Perangkat />} />
           <Route path="/alert" element={<AlertPage onUnreadChange={setUnreadCount} />} />
-          <Route path="/server" element={<ServerPage />} />
+          <Route path="/server" element={<ServerPage section="overview" />} />
+          <Route path="/server/layanan" element={<ServerPage section="services" />} />
+          <Route path="/server/docker" element={<ServerPage section="docker" />} />
+          <Route path="/server/proses" element={<ServerPage section="processes" />} />
+          <Route path="/server/port" element={<ServerPage section="ports" />} />
           <Route path="/aturan" element={<Aturan onSettingsUpdated={loadPreferences} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
