@@ -18,14 +18,14 @@ pub async fn build_classifier_from_sources(
     let porn_keywords = updater::load_lines_file(&custom_dir.join("porn_keywords.txt"));
     let judol_keywords = updater::load_lines_file(&custom_dir.join("judol_keywords.txt"));
     let db_rules = rules::list_domain_rules(pool).await?;
-    let blocklist = updater::load_compact_blocklist(pool, &cfg.blocklist_cache_dir).await?;
+    let blocklist_entries = updater::load_cached_domains(pool, &cfg.blocklist_cache_dir).await?;
 
-    let clf = Classifier::build_with_compact(
+    let clf = Classifier::build(
         file_whitelist,
         porn_keywords,
         judol_keywords,
         &db_rules,
-        blocklist,
+        blocklist_entries,
     );
     let (wl, mr, bl, kw) = clf.stats();
     tracing::info!(
