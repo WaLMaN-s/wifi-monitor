@@ -300,6 +300,36 @@ export interface DockerOverview {
   containers: DockerContainerInfo[];
 }
 
+export interface HostServiceInfo {
+  id: string;
+  name: string;
+  category: 'database' | 'web' | 'network' | 'runtime' | string;
+  running: boolean;
+  port: number | null;
+  latency_ms: number | null;
+  process_count: number;
+  mem_bytes: number;
+  detail: string;
+}
+
+export interface ProcessInfo {
+  pid: number;
+  name: string;
+  command: string;
+  cpu_percent: number;
+  mem_bytes: number;
+  mem_percent: number;
+}
+
+export interface ListeningPortInfo {
+  proto: string;
+  bind_addr: string;
+  port: number;
+  scope: 'public' | 'local' | 'interface' | string;
+  pid: number | null;
+  process: string;
+}
+
 export interface ServerMetricsSnapshot {
   updated_at: string;
   hostname: string;
@@ -323,6 +353,9 @@ export interface ServerMetricsSnapshot {
   net_rx_total_bytes: number;
   net_tx_total_bytes: number;
   history: ServerMetricPoint[];
+  services: HostServiceInfo[];
+  top_processes: ProcessInfo[];
+  listening_ports: ListeningPortInfo[];
   docker: DockerOverview;
 }
 

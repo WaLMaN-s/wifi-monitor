@@ -67,7 +67,7 @@ async fn main() -> anyhow::Result<()> {
     let tg_handle = telegram::spawn_telegram_tasks(state.clone());
     collector::spawn_collector_and_processor(state.clone(), tg_handle.alert_tx.clone());
     jobs::spawn_background_jobs(state.clone());
-    server_monitor::spawn_server_monitor(state.clone());
+    server_monitor::spawn_server_monitor(state.clone(), tg_handle.alert_tx.clone());
 
     let app = api::build_router(state);
     let addr: SocketAddr = format!("{}:{}", cfg.host, cfg.port)

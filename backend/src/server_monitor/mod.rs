@@ -1,15 +1,20 @@
+use crate::{alerts, db::models::AlertWithDevice, state::AppState};
 use chrono::Utc;
 use futures_util::future::join_all;
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::{HashMap, HashSet, VecDeque},
     fs,
+    net::{Ipv4Addr, Ipv6Addr},
     path::Path,
-    time::Duration,
+    time::{Duration, Instant},
 };
-use tokio::process::Command;
+use tokio::{net::TcpStream, process::Command, sync::mpsc};
 
 const MAX_HISTORY_POINTS: usize = 60; // 5 menit dengan interval 5 detik
+const RAM_ALERT_THRESHOLD: f64 = 85.0;
+const DISK_ALERT_THRESHOLD: f64 = 90.0;
+const TEMP_ALERT_THRESHOLD: f64 = 80.0;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct MetricPoint {
@@ -62,6 +67,39 @@ pub struct DockerOverview {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct HostServiceInfo {
+    pub id: String,
+    pub name: String,
+    pub category: String, // "database" | "web" | "network" | "runtime"
+    pub running: bool,
+    pub port: Option<u16>,
+    pub latency_ms: Option<f64>,
+    pub process_count: usize,
+    pub mem_bytes: u64,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ProcessInfo {
+    pub pid: u32,
+    pub name: String,
+    pub command: String,
+    pub cpu_percent: f64,
+    pub mem_bytes: u64,
+    pub mem_percent: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ListeningPortInfo {
+    pub proto: String,     // "tcp" | "tcp6" | "udp" | "udp6"
+    pub bind_addr: String, // "0.0.0.0" | "127.0.0.1" | "::" | etc.
+    pub port: u16,
+    pub scope: String, // "public" | "local" | "interface"
+    pub pid: Option<u32>,
+    pub process: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct ServerMetricsSnapshot {
     pub updated_at: String,
     pub hostname: String,
@@ -85,6 +123,9 @@ pub struct ServerMetricsSnapshot {
     pub net_rx_total_bytes: u64,
     pub net_tx_total_bytes: u64,
     pub history: Vec<MetricPoint>,
+    pub services: Vec<HostServiceInfo>,
+    pub top_processes: Vec<ProcessInfo>,
+    pub listening_ports: Vec<ListeningPortInfo>,
     pub docker: DockerOverview,
 }
 
@@ -100,26 +141,153 @@ struct NetCounters {
     tx_bytes: u64,
 }
 
-pub fn spawn_server_monitor(state: crate::state::AppState) {
+#[derive(Debug, Clone)]
+struct RawProcEntry {
+    pid: u32,
+    comm: String,
+    cmdline: String,
+    cpu_ticks: u64,
+    rss_bytes: u64,
+}
+
+struct ServiceDef {
+    id: &'static str,
+    name: &'static str,
+    category: &'static str,
+    proc_patterns: &'static [&'static str],
+    ports: &'static [u16],
+    critical: bool,
+}
+
+const MONITORED_SERVICES: &[ServiceDef] = &[
+    ServiceDef {
+        id: "mariadb",
+        name: "MariaDB / MySQL",
+        category: "database",
+        proc_patterns: &["mariadbd", "mysqld"],
+        ports: &[3306],
+        critical: true,
+    },
+    ServiceDef {
+        id: "postgresql",
+        name: "PostgreSQL",
+        category: "database",
+        proc_patterns: &["postgres"],
+        ports: &[5432],
+        critical: true,
+    },
+    ServiceDef {
+        id: "redis",
+        name: "Redis",
+        category: "database",
+        proc_patterns: &["redis-server"],
+        ports: &[6379, 6380],
+        critical: false,
+    },
+    ServiceDef {
+        id: "nginx",
+        name: "Nginx",
+        category: "web",
+        proc_patterns: &["nginx"],
+        ports: &[8081, 8084, 443, 80],
+        critical: true,
+    },
+    ServiceDef {
+        id: "apache2",
+        name: "Apache2",
+        category: "web",
+        proc_patterns: &["apache2", "httpd"],
+        ports: &[80],
+        critical: true,
+    },
+    ServiceDef {
+        id: "php-fpm",
+        name: "PHP-FPM",
+        category: "web",
+        proc_patterns: &["php-fpm"],
+        ports: &[],
+        critical: false,
+    },
+    ServiceDef {
+        id: "nextjs",
+        name: "Next.js Server",
+        category: "web",
+        proc_patterns: &["next-server"],
+        ports: &[3000],
+        critical: false,
+    },
+    ServiceDef {
+        id: "adguard",
+        name: "AdGuard DNS",
+        category: "network",
+        proc_patterns: &["AdGuardHome"],
+        ports: &[3053],
+        critical: true,
+    },
+    ServiceDef {
+        id: "cloudflared",
+        name: "Cloudflare Tunnel",
+        category: "network",
+        proc_patterns: &["cloudflared"],
+        ports: &[20241],
+        critical: true,
+    },
+    ServiceDef {
+        id: "tailscale",
+        name: "Tailscale VPN",
+        category: "network",
+        proc_patterns: &["tailscaled"],
+        ports: &[],
+        critical: true,
+    },
+    ServiceDef {
+        id: "ssh",
+        name: "OpenSSH",
+        category: "network",
+        proc_patterns: &["sshd"],
+        ports: &[22],
+        critical: true,
+    },
+    ServiceDef {
+        id: "ftp",
+        name: "FTP (vsftpd)",
+        category: "network",
+        proc_patterns: &["vsftpd"],
+        ports: &[21],
+        critical: false,
+    },
+    ServiceDef {
+        id: "docker",
+        name: "Docker Engine",
+        category: "runtime",
+        proc_patterns: &["dockerd"],
+        ports: &[],
+        critical: true,
+    },
+];
+
+pub fn spawn_server_monitor(state: AppState, tg_tx: mpsc::Sender<AlertWithDevice>) {
     tokio::spawn(async move {
         let hostname = read_hostname();
         let (cpu_model, cpu_cores) = read_cpu_info();
         let mut prev_cpu = read_cpu_times();
+        let mut prev_proc_ticks: HashMap<u32, u64> = HashMap::new();
         let mut prev_net: Option<(String, NetCounters)> = read_primary_net_counters();
         let mut history: VecDeque<MetricPoint> = VecDeque::with_capacity(MAX_HISTORY_POINTS);
         let mut last_docker = DockerOverview::default();
+        let mut last_ports: Vec<ListeningPortInfo> = Vec::new();
+        let mut ever_seen_running: HashSet<String> = HashSet::new();
+        let mut service_down_streak: HashMap<String, u8> = HashMap::new();
+        let mut ram_high_streak: u8 = 0;
+        let mut temp_high_streak: u8 = 0;
         let mut tick: u64 = 0;
 
         loop {
-            // Tunggu 1 detik di tick pertama agar delta CPU akurat, lalu tiap 5 detik
             let sleep_secs = if tick == 0 { 1 } else { 5 };
-            if tick > 0 {
-                tokio::time::sleep(Duration::from_secs(sleep_secs)).await;
-            } else {
-                tokio::time::sleep(Duration::from_secs(1)).await;
-            }
+            tokio::time::sleep(Duration::from_secs(sleep_secs)).await;
 
             let cur_cpu = read_cpu_times();
+            let total_cpu_delta = cur_cpu.total.saturating_sub(prev_cpu.total);
             let cpu_percent = compute_cpu_percent(prev_cpu, cur_cpu);
             prev_cpu = cur_cpu;
 
@@ -160,6 +328,113 @@ pub fn spawn_server_monitor(state: crate::state::AppState) {
                 };
             prev_net = cur_net;
 
+            // Scan semua proses host dari /proc (butuh pid: host di Docker Compose)
+            let raw_procs = scan_proc_entries();
+            let top_processes = compute_top_processes(
+                &raw_procs,
+                &mut prev_proc_ticks,
+                total_cpu_delta,
+                cpu_cores,
+                ram_total,
+            );
+
+            // Deteksi status layanan penting + latensi TCP lokal
+            let services = collect_host_services(&raw_procs).await;
+
+            // Refresh Docker & daftar Listening Ports tiap 10 detik (tick genap)
+            if tick % 2 == 0 {
+                last_docker = collect_docker_overview().await;
+                last_ports = collect_listening_ports(&raw_procs);
+            }
+
+            // Evaluasi alert kesehatan server (setelah tick pertama agar stabil)
+            if tick >= 1 {
+                if ram_percent >= RAM_ALERT_THRESHOLD {
+                    ram_high_streak = ram_high_streak.saturating_add(1);
+                    if ram_high_streak >= 2 {
+                        alerts::emit_server_health_alert(
+                            &state,
+                            &tg_tx,
+                            "server_ram_high",
+                            &format!(
+                                "Penggunaan RAM server {} tinggi: {:.1}% ({:.2} / {:.2} GB).",
+                                hostname,
+                                ram_percent,
+                                ram_used as f64 / 1024.0_f64.powi(3),
+                                ram_total as f64 / 1024.0_f64.powi(3),
+                            ),
+                        )
+                        .await;
+                    }
+                } else {
+                    ram_high_streak = 0;
+                }
+
+                if disk.used_percent >= DISK_ALERT_THRESHOLD {
+                    alerts::emit_server_health_alert(
+                        &state,
+                        &tg_tx,
+                        "server_disk_high",
+                        &format!(
+                            "Penyimpanan disk server {} hampir penuh: {:.1}% (sisa {:.1} GB).",
+                            hostname,
+                            disk.used_percent,
+                            disk.avail_bytes as f64 / 1024.0_f64.powi(3),
+                        ),
+                    )
+                    .await;
+                }
+
+                if let Some(temp) = cpu_temp_c {
+                    if temp >= TEMP_ALERT_THRESHOLD {
+                        temp_high_streak = temp_high_streak.saturating_add(1);
+                        if temp_high_streak >= 2 {
+                            alerts::emit_server_health_alert(
+                                &state,
+                                &tg_tx,
+                                "server_temp_high",
+                                &format!(
+                                    "Suhu CPU server {} tinggi: {:.1}°C. Periksa ventilasi/kipas laptop.",
+                                    hostname, temp
+                                ),
+                            )
+                            .await;
+                        }
+                    } else {
+                        temp_high_streak = 0;
+                    }
+                }
+
+                for svc in &services {
+                    let is_crit = MONITORED_SERVICES
+                        .iter()
+                        .find(|d| d.id == svc.id)
+                        .map(|d| d.critical)
+                        .unwrap_or(false);
+                    if svc.running {
+                        ever_seen_running.insert(svc.id.clone());
+                        service_down_streak.insert(svc.id.clone(), 0);
+                    } else if is_crit && ever_seen_running.contains(&svc.id) {
+                        let streak = service_down_streak
+                            .entry(svc.id.clone())
+                            .and_modify(|c| *c = c.saturating_add(1))
+                            .or_insert(1);
+                        if *streak >= 2 {
+                            alerts::emit_server_health_alert(
+                                &state,
+                                &tg_tx,
+                                &format!("service_down_{}", svc.id),
+                                &format!(
+                                    "Layanan server {} ({}) terdeteksi berhenti di {}.",
+                                    svc.name, svc.id, hostname
+                                ),
+                            )
+                            .await;
+                        }
+                    }
+                }
+            }
+
             let now_iso = Utc::now().to_rfc3339();
             if history.len() >= MAX_HISTORY_POINTS {
                 history.pop_front();
@@ -172,11 +447,6 @@ pub fn spawn_server_monitor(state: crate::state::AppState) {
                 rx_kbps,
                 tx_kbps,
             });
-
-            // Refresh Docker setiap 10 detik (tick genap) agar ringan
-            if tick % 2 == 0 {
-                last_docker = collect_docker_overview().await;
-            }
 
             let snap = ServerMetricsSnapshot {
                 updated_at: now_iso,
@@ -201,6 +471,9 @@ pub fn spawn_server_monitor(state: crate::state::AppState) {
                 net_rx_total_bytes: rx_total,
                 net_tx_total_bytes: tx_total,
                 history: history.iter().cloned().collect(),
+                services,
+                top_processes,
+                listening_ports: last_ports.clone(),
                 docker: last_docker.clone(),
             };
 
@@ -490,6 +763,335 @@ async fn read_disk_info(data_dir: &Path) -> DiskInfo {
     }
 }
 
+fn scan_proc_entries() -> Vec<RawProcEntry> {
+    let Ok(entries) = fs::read_dir("/proc") else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for entry in entries.flatten() {
+        let fname = entry.file_name();
+        let Some(pid_str) = fname.to_str() else {
+            continue;
+        };
+        let Ok(pid) = pid_str.parse::<u32>() else {
+            continue;
+        };
+        let pdir = entry.path();
+        let Ok(stat_raw) = fs::read_to_string(pdir.join("stat")) else {
+            continue;
+        };
+        let Some((comm, cpu_ticks)) = parse_proc_pid_stat(&stat_raw) else {
+            continue;
+        };
+        let rss_bytes = fs::read_to_string(pdir.join("status"))
+            .ok()
+            .and_then(|s| parse_proc_status_rss(&s))
+            .unwrap_or(0);
+        let cmdline = fs::read(pdir.join("cmdline"))
+            .ok()
+            .map(|bytes| {
+                let s: String = bytes
+                    .split(|&b| b == 0)
+                    .filter(|p| !p.is_empty())
+                    .map(|p| String::from_utf8_lossy(p).into_owned())
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                if s.chars().count() > 90 {
+                    let mut cut: String = s.chars().take(89).collect();
+                    cut.push('…');
+                    cut
+                } else {
+                    s
+                }
+            })
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| comm.clone());
+
+        out.push(RawProcEntry {
+            pid,
+            comm,
+            cmdline,
+            cpu_ticks,
+            rss_bytes,
+        });
+    }
+    out
+}
+
+fn parse_proc_pid_stat(raw: &str) -> Option<(String, u64)> {
+    let start = raw.find('(')?;
+    let end = raw.rfind(')')?;
+    if end <= start {
+        return None;
+    }
+    let comm = raw[start + 1..end].to_string();
+    let rest = raw.get(end + 2..)?;
+    let fields: Vec<&str> = rest.split_whitespace().collect();
+    // fields[0] = state (field 3), utime = field 14 (idx 11), stime = field 15 (idx 12)
+    let utime = fields.get(11)?.parse::<u64>().ok()?;
+    let stime = fields.get(12)?.parse::<u64>().ok()?;
+    Some((comm, utime.saturating_add(stime)))
+}
+
+fn parse_proc_status_rss(raw: &str) -> Option<u64> {
+    for line in raw.lines() {
+        if let Some(rest) = line.strip_prefix("VmRSS:") {
+            let kb = rest.split_whitespace().next()?.parse::<u64>().ok()?;
+            return Some(kb.saturating_mul(1024));
+        }
+    }
+    None
+}
+
+fn compute_top_processes(
+    procs: &[RawProcEntry],
+    prev_ticks: &mut HashMap<u32, u64>,
+    total_cpu_delta: u64,
+    cpu_cores: usize,
+    ram_total: u64,
+) -> Vec<ProcessInfo> {
+    let mut next_ticks = HashMap::with_capacity(procs.len());
+    let mut items: Vec<ProcessInfo> = Vec::with_capacity(procs.len());
+
+    for p in procs {
+        next_ticks.insert(p.pid, p.cpu_ticks);
+        let cpu_pct = if total_cpu_delta > 0 {
+            if let Some(&prev) = prev_ticks.get(&p.pid) {
+                let dp = p.cpu_ticks.saturating_sub(prev);
+                round1(
+                    ((dp as f64 / total_cpu_delta as f64) * (cpu_cores.max(1) as f64) * 100.0)
+                        .clamp(0.0, (cpu_cores.max(1) as f64) * 100.0),
+                )
+            } else {
+                0.0
+            }
+        } else {
+            0.0
+        };
+        let mem_pct = if ram_total > 0 {
+            round1((p.rss_bytes as f64 / ram_total as f64) * 100.0)
+        } else {
+            0.0
+        };
+        if p.rss_bytes > 0 || cpu_pct > 0.0 {
+            items.push(ProcessInfo {
+                pid: p.pid,
+                name: p.comm.clone(),
+                command: p.cmdline.clone(),
+                cpu_percent: cpu_pct,
+                mem_bytes: p.rss_bytes,
+                mem_percent: mem_pct,
+            });
+        }
+    }
+
+    *prev_ticks = next_ticks;
+    items.sort_by(|a, b| {
+        b.mem_bytes
+            .cmp(&a.mem_bytes)
+            .then_with(|| b.cpu_percent.total_cmp(&a.cpu_percent))
+    });
+    items.truncate(15);
+    items
+}
+
+async fn probe_local_tcp(port: u16) -> Option<f64> {
+    let start = Instant::now();
+    let addr = format!("127.0.0.1:{}", port);
+    match tokio::time::timeout(Duration::from_millis(300), TcpStream::connect(&addr)).await {
+        Ok(Ok(_)) => Some((start.elapsed().as_secs_f64() * 1000.0 * 10.0).round() / 10.0),
+        _ => None,
+    }
+}
+
+async fn collect_host_services(procs: &[RawProcEntry]) -> Vec<HostServiceInfo> {
+    let futures = MONITORED_SERVICES.iter().map(|def| async move {
+        let mut proc_count = 0usize;
+        let mut mem_bytes = 0u64;
+        for p in procs {
+            let comm_low = p.comm.to_ascii_lowercase();
+            let cmd_low = p.cmdline.to_ascii_lowercase();
+            let matched = def.proc_patterns.iter().any(|pat| {
+                let pl = pat.to_ascii_lowercase();
+                comm_low.contains(&pl) || cmd_low.starts_with(&pl)
+            });
+            if matched {
+                proc_count += 1;
+                mem_bytes = mem_bytes.saturating_add(p.rss_bytes);
+            }
+        }
+
+        let mut active_port: Option<u16> = None;
+        let mut latency_ms: Option<f64> = None;
+        for &port in def.ports {
+            if let Some(lat) = probe_local_tcp(port).await {
+                active_port = Some(port);
+                latency_ms = Some(lat);
+                break;
+            }
+        }
+
+        let running = proc_count > 0 || active_port.is_some();
+        let port = active_port.or_else(|| def.ports.first().copied());
+        let detail = if running {
+            match (active_port, latency_ms, proc_count) {
+                (Some(p), Some(ms), c) if c > 0 => format!("Port {} • {:.1} ms • {} proses", p, ms, c),
+                (Some(p), Some(ms), _) => format!("Port {} • {:.1} ms", p, ms),
+                (_, _, c) => format!("{} proses aktif", c),
+            }
+        } else {
+            "Tidak berjalan".to_string()
+        };
+
+        HostServiceInfo {
+            id: def.id.to_string(),
+            name: def.name.to_string(),
+            category: def.category.to_string(),
+            running,
+            port,
+            latency_ms,
+            process_count: proc_count,
+            mem_bytes,
+            detail,
+        }
+    });
+
+    join_all(futures).await
+}
+
+fn build_inode_to_proc_map(procs: &[RawProcEntry]) -> HashMap<u64, (u32, String)> {
+    let mut map = HashMap::new();
+    for p in procs {
+        let fd_dir = format!("/proc/{}/fd", p.pid);
+        let Ok(entries) = fs::read_dir(&fd_dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let Ok(target) = fs::read_link(entry.path()) else {
+                continue;
+            };
+            let target_str = target.to_string_lossy();
+            if let Some(inner) = target_str
+                .strip_prefix("socket:[")
+                .and_then(|s| s.strip_suffix(']'))
+            {
+                if let Ok(inode) = inner.parse::<u64>() {
+                    map.entry(inode).or_insert_with(|| (p.pid, p.comm.clone()));
+                }
+            }
+        }
+    }
+    map
+}
+
+fn collect_listening_ports(procs: &[RawProcEntry]) -> Vec<ListeningPortInfo> {
+    let inode_map = build_inode_to_proc_map(procs);
+    let mut seen: HashSet<(String, String, u16)> = HashSet::new();
+    let mut results: Vec<ListeningPortInfo> = Vec::new();
+
+    let sources: &[(&str, &str, &str, bool)] = &[
+        ("/proc/net/tcp", "tcp", "0A", false),
+        ("/proc/net/tcp6", "tcp6", "0A", true),
+        ("/proc/net/udp", "udp", "07", false),
+        ("/proc/net/udp6", "udp6", "07", true),
+    ];
+
+    for &(path, proto, expected_state, is_v6) in sources {
+        let Ok(raw) = fs::read_to_string(path) else {
+            continue;
+        };
+        for line in raw.lines().skip(1) {
+            let Some((bind_addr, port, inode)) =
+                parse_proc_net_line(line, expected_state, is_v6)
+            else {
+                continue;
+            };
+            if port == 0 {
+                continue;
+            }
+            // Lewati port UDP ephemeral tinggi yang bukan layanan tetap (kecuali ada nama proses dikenal)
+            let proc_info = inode_map.get(&inode);
+            if proto.starts_with("udp") && port >= 32768 && proc_info.is_none() {
+                continue;
+            }
+            if !seen.insert((proto.to_string(), bind_addr.clone(), port)) {
+                continue;
+            }
+            let scope = classify_bind_scope(&bind_addr).to_string();
+            let (pid, process) = proc_info
+                .map(|(p, name)| (Some(*p), name.clone()))
+                .unwrap_or((None, "-".to_string()));
+            results.push(ListeningPortInfo {
+                proto: proto.to_string(),
+                bind_addr,
+                port,
+                scope,
+                pid,
+                process,
+            });
+        }
+    }
+
+    results.sort_by(|a, b| a.port.cmp(&b.port).then_with(|| a.proto.cmp(&b.proto)));
+    results
+}
+
+fn parse_proc_net_line(line: &str, expected_state: &str, is_v6: bool) -> Option<(String, u16, u64)> {
+    let cols: Vec<&str> = line.split_whitespace().collect();
+    if cols.len() < 10 {
+        return None;
+    }
+    if cols[3] != expected_state {
+        return None;
+    }
+    let (ip_hex, port_hex) = cols[1].split_once(':')?;
+    let port = u16::from_str_radix(port_hex, 16).ok()?;
+    let inode = cols[9].parse::<u64>().ok()?;
+    let addr = if is_v6 {
+        parse_proc_ipv6_hex(ip_hex)?
+    } else {
+        parse_proc_ipv4_hex(ip_hex)?
+    };
+    Some((addr, port, inode))
+}
+
+fn parse_proc_ipv4_hex(hex: &str) -> Option<String> {
+    if hex.len() != 8 {
+        return None;
+    }
+    let raw = u32::from_str_radix(hex, 16).ok()?;
+    let ip = Ipv4Addr::from(raw.to_le_bytes());
+    Some(ip.to_string())
+}
+
+fn parse_proc_ipv6_hex(hex: &str) -> Option<String> {
+    if hex.len() != 32 {
+        return None;
+    }
+    let mut octets = [0u8; 16];
+    for word_idx in 0..4 {
+        let slice = &hex[word_idx * 8..(word_idx + 1) * 8];
+        let w = u32::from_str_radix(slice, 16).ok()?;
+        let bytes = w.to_le_bytes();
+        octets[word_idx * 4..word_idx * 4 + 4].copy_from_slice(&bytes);
+    }
+    let ip = Ipv6Addr::from(octets);
+    if let Some(v4) = ip.to_ipv4_mapped() {
+        return Some(v4.to_string());
+    }
+    Some(ip.to_string())
+}
+
+fn classify_bind_scope(addr: &str) -> &'static str {
+    if addr == "0.0.0.0" || addr == "::" {
+        "public"
+    } else if addr == "127.0.0.1" || addr == "::1" || addr.starts_with("127.") {
+        "local"
+    } else {
+        "interface"
+    }
+}
+
 #[derive(Debug, Deserialize)]
 struct RawDockerContainer {
     #[serde(rename = "Id", default)]
@@ -709,7 +1311,6 @@ async fn collect_docker_overview() -> DockerOverview {
         })
         .collect();
 
-    // Urutkan container aktif di atas, lalu berdasarkan nama
     containers.sort_by(|a, b| {
         let a_run = a.state == "running";
         let b_run = b.state == "running";
@@ -734,7 +1335,6 @@ mod tests {
     fn test_parse_proc_stat_and_cpu_percent() {
         let t1 = parse_proc_stat_cpu("cpu  100 0 100 800 0 0 0 0");
         let t2 = parse_proc_stat_cpu("cpu  150 0 150 900 0 0 0 0");
-        // total delta = 200, idle delta = 100 => 50%
         let pct = compute_cpu_percent(t1, t2);
         assert!((pct - 50.0).abs() < 0.01);
     }
@@ -747,5 +1347,23 @@ mod tests {
         assert_eq!(ma, 1500000 * 1024);
         assert_eq!(st, 2000000 * 1024);
         assert_eq!(sf, 1800000 * 1024);
+    }
+
+    #[test]
+    fn test_parse_proc_net_and_pid_stat() {
+        // 0100007F:0CEA => 127.0.0.1:3306, state 0A (LISTEN), inode 12345
+        let line = "   0: 0100007F:0CEA 00000000:0000 0A 00000000:00000000 00:00000000 00000000   100        0 12345 1 00000000 100 0 0 10 0";
+        let parsed = parse_proc_net_line(line, "0A", false).unwrap();
+        assert_eq!(parsed.0, "127.0.0.1");
+        assert_eq!(parsed.1, 3306);
+        assert_eq!(parsed.2, 12345);
+        assert_eq!(classify_bind_scope(&parsed.0), "local");
+        assert_eq!(classify_bind_scope("0.0.0.0"), "public");
+        assert_eq!(classify_bind_scope("::"), "public");
+
+        let pstat = "1234 (mariadbd) S 1 1234 1234 0 -1 4194560 100 0 0 0 42 58 0 0 20 0 1 0 100 0 0";
+        let (comm, ticks) = parse_proc_pid_stat(pstat).unwrap();
+        assert_eq!(comm, "mariadbd");
+        assert_eq!(ticks, 100);
     }
 }

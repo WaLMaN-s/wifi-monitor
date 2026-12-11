@@ -26,6 +26,7 @@ services:
     container_name: wifi-monitor-backend
     restart: unless-stopped
     network_mode: host
+    pid: host
     depends_on:
       - adguardhome
     env_file:
