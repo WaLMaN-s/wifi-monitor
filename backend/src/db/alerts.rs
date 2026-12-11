@@ -258,38 +258,6 @@ pub async fn today_alert_summary(
     .await
 }
 
-pub async fn delete_alert(pool: &SqlitePool, alert_id: i64) -> Result<bool, sqlx::Error> {
-    let res = sqlx::query("DELETE FROM alerts WHERE id = ?")
-        .bind(alert_id)
-        .execute(pool)
-        .await?;
-    Ok(res.rows_affected() > 0)
-}
-
-pub async fn delete_alerts(
-    pool: &SqlitePool,
-    device_id: Option<i64>,
-    category: Option<&str>,
-    read_only: bool,
-) -> Result<u64, sqlx::Error> {
-    let mut qb: QueryBuilder<Sqlite> = QueryBuilder::new("DELETE FROM alerts WHERE 1=1");
-    if let Some(dev_id) = device_id {
-        qb.push(" AND device_id = ");
-        qb.push_bind(dev_id);
-    }
-    if let Some(cat) = category {
-        if !cat.trim().is_empty() && cat != "all" {
-            qb.push(" AND category = ");
-            qb.push_bind(cat.to_string());
-        }
-    }
-    if read_only {
-        qb.push(" AND is_read = 1");
-    }
-    let res = qb.build().execute(pool).await?;
-    Ok(res.rows_affected())
-}
-
 pub async fn delete_old_read_alerts(
     pool: &SqlitePool,
     cutoff_iso: &str,

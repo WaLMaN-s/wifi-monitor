@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCheck, CheckCircle2, Filter, Trash2 } from 'lucide-react';
+import { CheckCheck, CheckCircle2, Filter } from 'lucide-react';
 import {
   AlertWithDevice,
   CATEGORY_META,
@@ -21,7 +21,6 @@ export const AlertPage: React.FC<{ onUnreadChange: (cnt: number) => void }> = ({
   const [category, setCategory] = useState('all');
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -77,31 +76,6 @@ export const AlertPage: React.FC<{ onUnreadChange: (cnt: number) => void }> = ({
     await handleMarkRead(alertId);
   };
 
-  const handleDeleteOne = async (id: number) => {
-    const res = await api.deleteAlert(id);
-    onUnreadChange(res.unread_count);
-    setAlerts((prev) => prev.filter((a) => a.id !== id));
-  };
-
-  const handleClearAlerts = async () => {
-    const hasFilter = deviceId !== 'all' || category !== 'all';
-    const msg = hasFilter
-      ? 'Hapus semua riwayat alert yang cocok dengan filter perangkat/kategori ini?'
-      : 'Hapus seluruh riwayat alert? Tindakan ini tidak dapat dibatalkan.';
-    if (!window.confirm(msg)) return;
-    setDeleting(true);
-    try {
-      const res = await api.clearAlerts({
-        device_id: deviceId === 'all' ? undefined : Number(deviceId),
-        category,
-      });
-      onUnreadChange(res.unread_count);
-      await load();
-    } finally {
-      setDeleting(false);
-    }
-  };
-
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d0d7de] pb-3.5">
@@ -112,23 +86,13 @@ export const AlertPage: React.FC<{ onUnreadChange: (cnt: number) => void }> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={handleMarkAllRead}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#d0d7de] bg-white px-3 py-1.5 text-xs font-medium text-[#1f2328] hover:bg-[#f6f8fa]"
-          >
-            <CheckCheck className="h-3.5 w-3.5 text-[#59636e]" />
-            Tandai Semua Dibaca
-          </button>
-          <button
-            onClick={handleClearAlerts}
-            disabled={deleting || alerts.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#ff818266] bg-[#ffebe9] px-3 py-1.5 text-xs font-medium text-[#cf222e] hover:bg-[#ffd8d3] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            {deleting ? 'Menghapus...' : 'Hapus History'}
-          </button>
-        </div>
+        <button
+          onClick={handleMarkAllRead}
+          className="inline-flex items-center gap-1.5 rounded-md border border-[#d0d7de] bg-white px-3 py-1.5 text-xs font-medium text-[#1f2328] hover:bg-[#f6f8fa]"
+        >
+          <CheckCheck className="h-3.5 w-3.5 text-[#59636e]" />
+          Tandai Semua Dibaca
+        </button>
       </div>
 
       {/* Filters */}
@@ -246,14 +210,6 @@ export const AlertPage: React.FC<{ onUnreadChange: (cnt: number) => void }> = ({
                         Tandai Dibaca
                       </button>
                     )}
-                    <button
-                      onClick={() => handleDeleteOne(a.id)}
-                      title="Hapus alert ini"
-                      aria-label="Hapus alert ini"
-                      className="inline-flex items-center rounded-md border border-[#d0d7de] bg-white p-1.5 text-[#59636e] hover:border-[#ff818266] hover:bg-[#ffebe9] hover:text-[#cf222e]"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
                   </div>
                 </div>
               );

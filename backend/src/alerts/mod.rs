@@ -262,29 +262,6 @@ pub async fn emit_system_alert(
     .await;
 }
 
-pub async fn emit_server_health_alert(
-    state: &AppState,
-    tg_tx: &mpsc::Sender<AlertWithDevice>,
-    key: &str,
-    message: &str,
-) {
-    if !setting_bool(state, "alert_on_server_health", true).await {
-        return;
-    }
-    emit_misc_alert(
-        state,
-        tg_tx,
-        None,
-        "server_health",
-        "lainnya",
-        key,
-        message,
-        30,
-        true,
-    )
-    .await;
-}
-
 #[allow(clippy::too_many_arguments)]
 async fn emit_misc_alert(
     state: &AppState,

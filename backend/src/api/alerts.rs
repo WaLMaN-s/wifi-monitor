@@ -59,50 +59,10 @@ pub async fn mark_read(
     Ok(Json(serde_json::json!({ "ok": true, "unread_count": unread })))
 }
 
-#[derive(Debug, Deserialize)]
-pub struct DeleteAlertsQuery {
-    pub device_id: Option<i64>,
-    pub category: Option<String>,
-    pub read_only: Option<bool>,
-}
-
 pub async fn mark_all_read(
     State(state): State<AppState>,
 ) -> AppResult<Json<serde_json::Value>> {
     let updated = alerts::mark_all_read(&state.db).await?;
     state.broadcast(WsMessage::UnreadCount(0));
     Ok(Json(serde_json::json!({ "ok": true, "updated": updated, "unread_count": 0 })))
-}
-
-pub async fn delete_one(
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-) -> AppResult<Json<serde_json::Value>> {
-    let ok = alerts::delete_alert(&state.db, id).await?;
-    if !ok {
-        return Err(AppError::NotFound("Alert tidak ditemukan".to_string()));
-    }
-    let unread = alerts::unread_count(&state.db).await?;
-    state.broadcast(WsMessage::UnreadCount(unread));
-    Ok(Json(serde_json::json!({ "ok": true, "unread_count": unread })))
-}
-
-pub async fn delete_many(
-    State(state): State<AppState>,
-    Query(q): Query<DeleteAlertsQuery>,
-) -> AppResult<Json<serde_json::Value>> {
-    let deleted = alerts::delete_alerts(
-        &state.db,
-        q.device_id,
-        q.category.as_deref(),
-        q.read_only.unwrap_or(false),
-    )
-    .await?;
-    let unread = alerts::unread_count(&state.db).await?;
-    state.broadcast(WsMessage::UnreadCount(unread));
-    Ok(Json(serde_json::json!({
-        "ok": true,
-        "deleted": deleted,
-        "unread_count": unread
-    })))
 }

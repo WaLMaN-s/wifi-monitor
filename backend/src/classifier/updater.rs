@@ -1,11 +1,9 @@
-use crate::classifier::matcher::{add_builtin_domains, CompactBlocklist, CompactBlocklistBuilder};
 use crate::db::{models::BlocklistSource, rules};
 use anyhow::Result;
 use reqwest::Client;
 use sqlx::SqlitePool;
 use std::{
-    fs::{self, File},
-    io::{BufRead, BufReader},
+    fs,
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -129,40 +127,27 @@ async fn download_single(
     Ok(count)
 }
 
-pub async fn load_compact_blocklist(
+pub async fn load_cached_domains(
     pool: &SqlitePool,
     cache_dir: &Path,
-) -> Result<CompactBlocklist> {
+) -> Result<Vec<(String, String)>> {
     let sources = rules::list_blocklist_sources(pool).await?;
-    let est_cap: usize = sources
-        .iter()
-        .filter(|s| s.enabled == 1)
-        .map(|s| s.domain_count.max(0) as usize)
-        .sum();
-    let mut builder = CompactBlocklistBuilder::with_capacity(est_cap.saturating_add(128));
-    add_builtin_domains(&mut builder);
-
-    let mut line = String::with_capacity(256);
+    let mut all = Vec::new();
     for src in sources {
         if src.enabled == 0 {
             continue;
         }
         let path = cache_file_for_source(cache_dir, src.id);
-        let Ok(file) = File::open(&path) else {
-            continue;
-        };
-        let cat_idx = builder.intern_category(&src.category);
-        let mut reader = BufReader::with_capacity(64 * 1024, file);
-        loop {
-            line.clear();
-            match reader.read_line(&mut line) {
-                Ok(0) => break,
-                Ok(_) => builder.insert_raw(&line, cat_idx),
-                Err(_) => break,
+        if let Ok(content) = fs::read_to_string(&path) {
+            for line in content.lines() {
+                let dom = line.trim();
+                if !dom.is_empty() {
+                    all.push((dom.to_string(), src.category.clone()));
+                }
             }
         }
     }
-    Ok(builder.finish())
+    Ok(all)
 }
 
 #[cfg(test)]

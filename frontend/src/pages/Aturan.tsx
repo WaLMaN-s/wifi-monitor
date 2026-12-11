@@ -658,10 +658,6 @@ export const Aturan: React.FC<{ onSettingsUpdated?: () => void }> = ({
                       key: 'alert_on_bypass',
                       label: 'Deteksi domain DoH / Private Relay (bypass)',
                     },
-                    {
-                      key: 'alert_on_server_health',
-                      label: 'Peringatan jika RAM/Disk/Suhu tinggi atau layanan server mati',
-                    },
                   ].map((item) => (
                     <label key={item.key} className="flex cursor-pointer items-center gap-2">
                       <input
