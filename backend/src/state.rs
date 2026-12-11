@@ -3,6 +3,7 @@ use crate::{
     classifier::Classifier,
     config::AppConfig,
     db::models::{AlertWithDevice, DnsEventWithDevice},
+    server_monitor::ServerMetricsSnapshot,
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -56,6 +57,7 @@ pub struct AppState {
     pub adguard: Arc<AdGuardClient>,
     pub ws_tx: broadcast::Sender<WsMessage>,
     pub health: Arc<RwLock<SystemHealth>>,
+    pub server_metrics: Arc<RwLock<ServerMetricsSnapshot>>,
     /// (device_id, category) -> last Telegram alert sent timestamp (FR-18)
     pub telegram_dedup: Arc<Mutex<HashMap<(i64, String), DateTime<Utc>>>>,
     /// device_id -> last randomized MAC warning timestamp
@@ -81,6 +83,7 @@ impl AppState {
             adguard: Arc::new(adguard),
             ws_tx,
             health: Arc::new(RwLock::new(SystemHealth::default())),
+            server_metrics: Arc::new(RwLock::new(ServerMetricsSnapshot::default())),
             telegram_dedup: Arc::new(Mutex::new(HashMap::new())),
             rand_mac_warned: Arc::new(Mutex::new(HashMap::new())),
             net_sampler: Arc::new(Mutex::new(NetSamplerState::default())),

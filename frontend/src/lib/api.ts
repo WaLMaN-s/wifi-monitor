@@ -255,6 +255,110 @@ export interface DeviceReportRow {
   streaming_hits: number;
 }
 
+export interface ServerMetricPoint {
+  timestamp: string;
+  cpu_percent: number;
+  ram_percent: number;
+  ram_used_mb: number;
+  rx_kbps: number;
+  tx_kbps: number;
+}
+
+export interface ServerBatteryInfo {
+  present: boolean;
+  percent: number | null;
+  status: string | null;
+}
+
+export interface ServerDiskInfo {
+  mount: string;
+  total_bytes: number;
+  used_bytes: number;
+  avail_bytes: number;
+  used_percent: number;
+}
+
+export interface DockerContainerInfo {
+  id: string;
+  name: string;
+  image: string;
+  state: string;
+  status: string;
+  ports: string[];
+  cpu_percent: number | null;
+  mem_used_bytes: number | null;
+  mem_limit_bytes: number | null;
+  mem_percent: number | null;
+}
+
+export interface DockerOverview {
+  available: boolean;
+  error: string | null;
+  total: number;
+  running: number;
+  stopped: number;
+  containers: DockerContainerInfo[];
+}
+
+export interface HostServiceInfo {
+  id: string;
+  name: string;
+  category: 'database' | 'web' | 'network' | 'runtime' | string;
+  running: boolean;
+  port: number | null;
+  latency_ms: number | null;
+  process_count: number;
+  mem_bytes: number;
+  detail: string;
+}
+
+export interface ProcessInfo {
+  pid: number;
+  name: string;
+  command: string;
+  cpu_percent: number;
+  mem_bytes: number;
+  mem_percent: number;
+}
+
+export interface ListeningPortInfo {
+  proto: string;
+  bind_addr: string;
+  port: number;
+  scope: 'public' | 'local' | 'interface' | string;
+  pid: number | null;
+  process: string;
+}
+
+export interface ServerMetricsSnapshot {
+  updated_at: string;
+  hostname: string;
+  cpu_model: string;
+  cpu_cores: number;
+  uptime_secs: number;
+  load_avg: [number, number, number];
+  cpu_percent: number;
+  cpu_temp_c: number | null;
+  ram_total_bytes: number;
+  ram_used_bytes: number;
+  ram_avail_bytes: number;
+  ram_percent: number;
+  swap_total_bytes: number;
+  swap_used_bytes: number;
+  disk: ServerDiskInfo;
+  battery: ServerBatteryInfo;
+  net_interface: string;
+  net_rx_kbps: number;
+  net_tx_kbps: number;
+  net_rx_total_bytes: number;
+  net_tx_total_bytes: number;
+  history: ServerMetricPoint[];
+  services: HostServiceInfo[];
+  top_processes: ProcessInfo[];
+  listening_ports: ListeningPortInfo[];
+  docker: DockerOverview;
+}
+
 export const CATEGORY_META: Record<
   string,
   { label: string; badgeClass: string; barColor: string }
@@ -413,6 +517,7 @@ export const api = {
     }),
 
   overview: () => request<OverviewResponse>('/api/stats/overview'),
+  serverOverview: () => request<ServerMetricsSnapshot>('/api/server/overview'),
   report: (days: number) =>
     request<{ days: number; since: string; devices: DeviceReportRow[] }>(
       `/api/stats/report?days=${days}`,
@@ -519,6 +624,27 @@ export const api = {
     request<{ ok: boolean; unread_count: number }>('/api/alerts/read-all', {
       method: 'POST',
     }),
+  deleteAlert: (id: number) =>
+    request<{ ok: boolean; unread_count: number }>(`/api/alerts/${id}`, {
+      method: 'DELETE',
+    }),
+  clearAlerts: (params: {
+    device_id?: number;
+    category?: string;
+    read_only?: boolean;
+  } = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== '' && v !== 'all' && v !== false) {
+        qs.set(k, String(v));
+      }
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<{ ok: boolean; deleted: number; unread_count: number }>(
+      `/api/alerts${suffix}`,
+      { method: 'DELETE' },
+    );
+  },
 
   rules: () => request<RulesOverviewResponse>('/api/rules'),
   updateCategory: (

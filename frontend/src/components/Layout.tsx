@@ -8,6 +8,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  Server,
   Sliders,
   Sun,
   X,
@@ -32,12 +33,23 @@ interface LayoutProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS = [
-  { to: '/', label: 'Beranda', icon: Home },
-  { to: '/feed', label: 'Feed Live', icon: Activity },
-  { to: '/perangkat', label: 'Perangkat', icon: Laptop },
-  { to: '/alert', label: 'Alert', icon: BellRing },
-  { to: '/aturan', label: 'Aturan & Laporan', icon: Sliders },
+const NAV_GROUPS = [
+  {
+    label: 'Pemantauan',
+    items: [
+      { to: '/', label: 'Beranda', icon: Home },
+      { to: '/feed', label: 'Feed Live', icon: Activity },
+      { to: '/perangkat', label: 'Perangkat', icon: Laptop },
+      { to: '/alert', label: 'Alert', icon: BellRing },
+    ],
+  },
+  {
+    label: 'Infrastruktur & Sistem',
+    items: [
+      { to: '/server', label: 'Server', icon: Server },
+      { to: '/aturan', label: 'Aturan & Laporan', icon: Sliders },
+    ],
+  },
 ];
 
 export const Layout: React.FC<LayoutProps> = ({
@@ -83,34 +95,41 @@ export const Layout: React.FC<LayoutProps> = ({
           </div>
         </div>
 
-        <nav className="flex-1 space-y-0.5 overflow-y-auto p-2.5">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/'}
-                className={({ isActive }) =>
-                  `relative flex items-center justify-between rounded-md px-3 py-2 text-sm transition ${
-                    isActive
-                      ? 'bg-[#eff1f3] font-semibold text-[#1f2328] before:absolute before:bottom-1.5 before:left-0 before:top-1.5 before:w-[3px] before:rounded-r before:bg-[#0969da]'
-                      : 'font-normal text-[#59636e] hover:bg-[#f6f8fa] hover:text-[#1f2328]'
-                  }`
-                }
-              >
-                <span className="flex items-center gap-2.5">
-                  <Icon className="h-4 w-4 shrink-0" />
-                  {item.label}
-                </span>
-                {item.to === '/alert' && unreadCount > 0 && (
-                  <span className="rounded-full bg-[#cf222e] px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                    {unreadCount}
-                  </span>
-                )}
-              </NavLink>
-            );
-          })}
+        <nav className="flex-1 space-y-4 overflow-y-auto p-2.5">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.label} className="space-y-0.5">
+              <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#59636e]">
+                {group.label}
+              </div>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.to === '/'}
+                    className={({ isActive }) =>
+                      `relative flex items-center justify-between rounded-md px-3 py-2 text-sm transition ${
+                        isActive
+                          ? 'bg-[#eff1f3] font-semibold text-[#1f2328] before:absolute before:bottom-1.5 before:left-0 before:top-1.5 before:w-[3px] before:rounded-r before:bg-[#0969da]'
+                          : 'font-normal text-[#59636e] hover:bg-[#f6f8fa] hover:text-[#1f2328]'
+                      }`
+                    }
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Icon className="h-4 w-4 shrink-0" />
+                      {item.label}
+                    </span>
+                    {item.to === '/alert' && unreadCount > 0 && (
+                      <span className="rounded-full bg-[#cf222e] px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                        {unreadCount}
+                      </span>
+                    )}
+                  </NavLink>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         <div className="border-t border-[#d0d7de] bg-[#f6f8fa] px-4 py-3 text-xs text-[#59636e]">
@@ -157,28 +176,42 @@ export const Layout: React.FC<LayoutProps> = ({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <nav className="space-y-0.5">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    end={item.to === '/'}
-                    onClick={() => setMobileOpen(false)}
-                    className={({ isActive }) =>
-                      `flex items-center gap-2.5 rounded-md px-3 py-2 text-sm ${
-                        isActive
-                          ? 'bg-[#eff1f3] font-semibold text-[#1f2328]'
-                          : 'text-[#59636e] hover:bg-[#f6f8fa] hover:text-[#1f2328]'
-                      }`
-                    }
-                  >
-                    <Icon className="h-4 w-4" />
-                    {item.label}
-                  </NavLink>
-                );
-              })}
+            <nav className="space-y-4">
+              {NAV_GROUPS.map((group) => (
+                <div key={group.label} className="space-y-0.5">
+                  <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#59636e]">
+                    {group.label}
+                  </div>
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        end={item.to === '/'}
+                        onClick={() => setMobileOpen(false)}
+                        className={({ isActive }) =>
+                          `flex items-center justify-between rounded-md px-3 py-2 text-sm ${
+                            isActive
+                              ? 'bg-[#eff1f3] font-semibold text-[#1f2328]'
+                              : 'text-[#59636e] hover:bg-[#f6f8fa] hover:text-[#1f2328]'
+                          }`
+                        }
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Icon className="h-4 w-4" />
+                          {item.label}
+                        </span>
+                        {item.to === '/alert' && unreadCount > 0 && (
+                          <span className="rounded-full bg-[#cf222e] px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                            {unreadCount}
+                          </span>
+                        )}
+                      </NavLink>
+                    );
+                  })}
+                </div>
+              ))}
             </nav>
           </aside>
         </div>

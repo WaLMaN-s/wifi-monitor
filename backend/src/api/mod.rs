@@ -4,6 +4,7 @@ pub mod devices;
 pub mod events;
 pub mod network;
 pub mod rules;
+pub mod server;
 pub mod stats;
 pub mod ws;
 
@@ -27,6 +28,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/stats/overview", get(stats::overview))
         .route("/stats/report", get(stats::report))
         .route("/stats/export.csv", get(stats::export_csv))
+        .route("/server/overview", get(server::overview))
         .route("/network/status", get(network::status))
         .route("/network/speedtest", post(network::run_speedtest))
         .route("/network/public-ip", get(network::public_ip))
@@ -41,8 +43,9 @@ pub fn build_router(state: AppState) -> Router {
         .route("/devices/{id}/history", delete(devices::clear_history))
         .route("/events", get(events::list))
         .route("/events/history", delete(events::clear_history))
-        .route("/alerts", get(alerts::list))
+        .route("/alerts", get(alerts::list).delete(alerts::delete_many))
         .route("/alerts/read-all", post(alerts::mark_all_read))
+        .route("/alerts/{id}", delete(alerts::delete_one))
         .route("/alerts/{id}/read", post(alerts::mark_read))
         .route("/rules", get(rules::get_overview))
         .route("/rules/categories/{id}", patch(rules::update_category))
