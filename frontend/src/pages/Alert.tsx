@@ -11,6 +11,50 @@ import {
 } from '../lib/api';
 import { wsClient } from '../lib/ws';
 
+function getAlertTypeBadge(alertType: string, categoryMeta: { label: string; badgeClass: string }) {
+  switch (alertType) {
+    case 'category':
+      return categoryMeta;
+    case 'device_online':
+      return {
+        label: 'Perangkat Online',
+        badgeClass: 'border-[#4ac26b66] bg-[#dafbe1] text-[#116329]',
+      };
+    case 'device_offline':
+      return {
+        label: 'Perangkat Offline',
+        badgeClass: 'border-[#d0d7de] bg-[#eff1f3] text-[#59636e]',
+      };
+    case 'new_device':
+      return {
+        label: 'Perangkat Baru',
+        badgeClass: 'border-[#54aeff66] bg-[#ddf4ff] text-[#0969da]',
+      };
+    case 'server_health':
+      return {
+        label: 'Kesehatan Server',
+        badgeClass: 'border-[#ff818266] bg-[#ffebe9] text-[#cf222e]',
+      };
+    case 'bypass':
+      return {
+        label: 'Bypass DNS',
+        badgeClass: 'border-[#d4a72c66] bg-[#fff8c5] text-[#9a6700]',
+      };
+    case 'randomized_mac':
+      return {
+        label: 'MAC Acak',
+        badgeClass: 'border-[#d4a72c66] bg-[#fff8c5] text-[#9a6700]',
+      };
+    case 'system':
+      return {
+        label: 'Sistem',
+        badgeClass: 'border-[#ff818266] bg-[#ffebe9] text-[#cf222e]',
+      };
+    default:
+      return { label: alertType, badgeClass: categoryMeta.badgeClass };
+  }
+}
+
 export const AlertPage: React.FC<{ onUnreadChange: (cnt: number) => void }> = ({
   onUnreadChange,
 }) => {
@@ -183,6 +227,7 @@ export const AlertPage: React.FC<{ onUnreadChange: (cnt: number) => void }> = ({
           <div className="divide-y divide-[#d0d7de]">
             {alerts.map((a) => {
               const meta = getCategoryMeta(a.category);
+              const badge = getAlertTypeBadge(a.alert_type, meta);
               return (
                 <div
                   key={a.id}
@@ -196,9 +241,9 @@ export const AlertPage: React.FC<{ onUnreadChange: (cnt: number) => void }> = ({
                         <span className="h-2 w-2 rounded-full bg-[#cf222e]" />
                       )}
                       <span
-                        className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${meta.badgeClass}`}
+                        className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badge.badgeClass}`}
                       >
-                        {a.alert_type === 'category' ? meta.label : a.alert_type}
+                        {badge.label}
                       </span>
                       {a.category_source === 'keyword' && (
                         <span className="rounded-full border border-[#d4a72c66] bg-[#fff8c5] px-1.5 py-0.5 text-[10px] font-semibold text-[#9a6700]">

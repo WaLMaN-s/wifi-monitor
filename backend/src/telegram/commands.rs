@@ -250,14 +250,57 @@ pub async fn send_alert_notification(
                 inline_keyboard: vec![row1, row2],
             })),
         )
+    } else if alert.alert_type == "device_online" || alert.alert_type == "device_offline" {
+        let is_online = alert.alert_type == "device_online";
+        let header = if is_online {
+            "🟢 <b>Perangkat Online</b>"
+        } else {
+            "⚪ <b>Perangkat Offline</b>"
+        };
+        let mut msg = format!(
+            "{}\n\n\
+             📱 Perangkat: <b>{}</b> ({})\n\
+             ℹ️ {}\n\
+             🕒 Waktu: {}",
+            header,
+            html_escape(dev_name),
+            html_escape(dev_ip),
+            html_escape(&alert.message),
+            html_escape(&time_str),
+        );
+        if !state.config.dashboard_public_url.trim().is_empty() {
+            if let Some(dev_id) = alert.device_id {
+                msg.push_str(&format!(
+                    "\n🔗 Dashboard: {}/perangkat/{}",
+                    html_escape(state.config.dashboard_public_url.trim_end_matches('/')),
+                    dev_id
+                ));
+            }
+        }
+        let mut row = Vec::new();
+        if let Some(dev_id) = alert.device_id {
+            row.push(inline_btn("🔍 Lihat detail", format!("detail:{}", dev_id)));
+        }
+        row.push(inline_btn("🏠 Menu", "cmd:menu_new"));
+        (
+            msg,
+            Some(ReplyMarkup::Inline(InlineKeyboardMarkup {
+                inline_keyboard: vec![row],
+            })),
+        )
     } else {
         let msg = format!(
             "🔔 <b>Notifikasi Monitor WiFi</b>\n\n{}\n🕒 Waktu: {}",
             html_escape(&alert.message),
             html_escape(&time_str),
         );
+        let mut row = Vec::new();
+        if let Some(dev_id) = alert.device_id {
+            row.push(inline_btn("🔍 Lihat detail", format!("detail:{}", dev_id)));
+        }
+        row.push(inline_btn("🏠 Menu", "cmd:menu_new"));
         let kb = InlineKeyboardMarkup {
-            inline_keyboard: vec![vec![inline_btn("🏠 Menu", "cmd:menu_new")]],
+            inline_keyboard: vec![row],
         };
         (msg, Some(ReplyMarkup::Inline(kb)))
     };

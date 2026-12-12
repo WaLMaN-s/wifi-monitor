@@ -583,7 +583,7 @@ export const Aturan: React.FC<{ onSettingsUpdated?: () => void }> = ({
                   Pengaturan Pemantauan, Notifikasi &amp; Telegram
                 </h3>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div>
                     <label className="mb-1 block text-xs font-medium text-[#59636e]">
                       Retensi Data (Hari)
@@ -612,6 +612,24 @@ export const Aturan: React.FC<{ onSettingsUpdated?: () => void }> = ({
                         setSettingsDraft({
                           ...settingsDraft,
                           alert_dedup_minutes: e.target.value,
+                        })
+                      }
+                      className="w-full rounded-md border border-[#d0d7de] bg-[#f6f8fa] px-2.5 py-1.5 text-sm text-[#1f2328] outline-none focus:border-[#0969da] focus:bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-[#59636e]">
+                      Batas Waktu Offline (Menit)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={120}
+                      value={settingsDraft.device_offline_minutes || '2'}
+                      onChange={(e) =>
+                        setSettingsDraft({
+                          ...settingsDraft,
+                          device_offline_minutes: e.target.value,
                         })
                       }
                       className="w-full rounded-md border border-[#d0d7de] bg-[#f6f8fa] px-2.5 py-1.5 text-sm text-[#1f2328] outline-none focus:border-[#0969da] focus:bg-white"
@@ -650,6 +668,14 @@ export const Aturan: React.FC<{ onSettingsUpdated?: () => void }> = ({
                       label: 'Kedipkan judul tab browser saat ada alert baru',
                     },
                     { key: 'alert_on_new_device', label: 'Kirim alert jika ada perangkat baru' },
+                    {
+                      key: 'alert_on_device_online',
+                      label: 'Kirim notifikasi saat perangkat kembali online',
+                    },
+                    {
+                      key: 'alert_on_device_offline',
+                      label: 'Kirim notifikasi saat perangkat menjadi offline',
+                    },
                     {
                       key: 'alert_on_randomized_mac',
                       label: 'Peringatan jika perangkat memakai MAC acak',

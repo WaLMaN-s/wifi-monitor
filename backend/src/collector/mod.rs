@@ -7,14 +7,77 @@ use crate::{
     db::{devices, events, models::{AlertWithDevice, DnsEventWithDevice}, rules},
     state::{AppState, RawDnsQuery, WsMessage},
 };
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     fs,
     sync::Arc,
     time::{Duration, Instant},
 };
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, Mutex};
+
+#[derive(Default)]
+struct PresenceTracker {
+    states: HashMap<i64, bool>,
+}
+
+impl PresenceTracker {
+    fn seed(&mut self, items: &[(i64, bool)]) {
+        self.states.clear();
+        for &(id, online) in items {
+            self.states.insert(id, online);
+        }
+    }
+
+    /// Kembalikan `true` jika perangkat lama baru saja beralih dari Offline -> Online.
+    fn on_query(&mut self, device_id: i64, is_new: bool, is_currently_online: bool) -> bool {
+        if is_new {
+            self.states.insert(device_id, is_currently_online);
+            return false;
+        }
+        if is_currently_online {
+            let prev = self.states.insert(device_id, true);
+            return prev == Some(false);
+        }
+        self.states.entry(device_id).or_insert(false);
+        false
+    }
+
+    /// Bandingkan snapshot DB terbaru dengan status sebelumnya.
+    /// Mengembalikan `(became_online_ids, became_offline_ids)`.
+    fn reconcile(&mut self, current: &[(i64, bool)]) -> (Vec<i64>, Vec<i64>) {
+        let mut became_online = Vec::new();
+        let mut became_offline = Vec::new();
+        let mut seen = HashSet::with_capacity(current.len());
+
+        for &(id, now_online) in current {
+            seen.insert(id);
+            match self.states.get(&id).copied() {
+                Some(true) if !now_online => {
+                    self.states.insert(id, false);
+                    became_offline.push(id);
+                }
+                Some(false) if now_online => {
+                    self.states.insert(id, true);
+                    became_online.push(id);
+                }
+                None => {
+                    self.states.insert(id, now_online);
+                }
+                _ => {}
+            }
+        }
+
+        self.states.retain(|id, _| seen.contains(id));
+        (became_online, became_offline)
+    }
+}
+
+fn is_device_last_seen_online(last_seen: &str, cutoff: DateTime<Utc>) -> bool {
+    DateTime::parse_from_rfc3339(last_seen)
+        .map(|dt| dt.with_timezone(&Utc) >= cutoff)
+        .unwrap_or(false)
+}
 
 #[derive(Clone, Default)]
 struct IpClientInfo {
@@ -35,13 +98,35 @@ pub fn spawn_collector_and_processor(
         run_collector_loop(collector_state, raw_tx, collector_tg).await;
     });
 
+    let presence = Arc::new(Mutex::new(PresenceTracker::default()));
+
     tokio::spawn(async move {
         if let Ok(cnt) = devices::backfill_vendors_from_oui(&state.db, &oui_db).await {
             if cnt > 0 {
                 tracing::info!(updated = cnt, "Backfill merek/vendor perangkat dari OUI selesai");
             }
         }
-        run_processor_loop(state, raw_rx, tg_tx, oui_db).await;
+
+        // Seed status online/offline awal dari DB agar restart tidak menimbulkan spam notifikasi
+        let offline_mins = rules::online_timeout_minutes(&state.db).await;
+        let cutoff = Utc::now() - ChronoDuration::minutes(offline_mins);
+        if let Ok(all_devs) = devices::list_all_devices(&state.db).await {
+            let initial: Vec<(i64, bool)> = all_devs
+                .iter()
+                .map(|d| (d.id, is_device_last_seen_online(&d.last_seen, cutoff)))
+                .collect();
+            let mut guard = presence.lock().await;
+            guard.seed(&initial);
+        }
+
+        let monitor_state = state.clone();
+        let monitor_tg = tg_tx.clone();
+        let monitor_presence = presence.clone();
+        tokio::spawn(async move {
+            run_presence_monitor_loop(monitor_state, monitor_tg, monitor_presence).await;
+        });
+
+        run_processor_loop(state, raw_rx, tg_tx, oui_db, presence).await;
     });
 }
 
@@ -189,6 +274,7 @@ async fn run_processor_loop(
     mut raw_rx: mpsc::Receiver<RawDnsQuery>,
     tg_tx: mpsc::Sender<AlertWithDevice>,
     oui_db: Arc<oui::OuiDatabase>,
+    presence: Arc<Mutex<PresenceTracker>>,
 ) {
     while let Some(q) = raw_rx.recv().await {
         let oui_match = q.mac.as_deref().and_then(|m| oui_db.lookup(m));
@@ -223,8 +309,18 @@ async fn run_processor_loop(
             continue;
         };
 
+        let offline_mins = rules::online_timeout_minutes(&state.db).await;
+        let cutoff = Utc::now() - ChronoDuration::minutes(offline_mins);
+        let now_online = is_device_last_seen_online(&device.last_seen, cutoff);
+        let became_online = {
+            let mut guard = presence.lock().await;
+            guard.on_query(device.id, is_new, now_online)
+        };
+
         if is_new {
             alerts::emit_new_device_alert(&state, &tg_tx, &device).await;
+        } else if became_online {
+            alerts::emit_device_online_alert(&state, &tg_tx, &device).await;
         }
         alerts::maybe_emit_randomized_mac_alert(&state, &tg_tx, &device).await;
 
@@ -443,5 +539,90 @@ async fn refresh_ip_mac_map(state: &AppState, map: &mut HashMap<String, IpClient
                 }
             }
         }
+    }
+}
+
+async fn run_presence_monitor_loop(
+    state: AppState,
+    tg_tx: mpsc::Sender<AlertWithDevice>,
+    presence: Arc<Mutex<PresenceTracker>>,
+) {
+    loop {
+        tokio::time::sleep(Duration::from_secs(15)).await;
+
+        let offline_mins = rules::online_timeout_minutes(&state.db).await;
+        let cutoff = Utc::now() - ChronoDuration::minutes(offline_mins);
+
+        let Ok(all_devs) = devices::list_all_devices(&state.db).await else {
+            continue;
+        };
+
+        let snapshot: Vec<(i64, bool)> = all_devs
+            .iter()
+            .map(|d| (d.id, is_device_last_seen_online(&d.last_seen, cutoff)))
+            .collect();
+
+        let (online_ids, offline_ids) = {
+            let mut guard = presence.lock().await;
+            guard.reconcile(&snapshot)
+        };
+
+        if online_ids.is_empty() && offline_ids.is_empty() {
+            continue;
+        }
+
+        let dev_map: HashMap<i64, _> = all_devs.into_iter().map(|d| (d.id, d)).collect();
+
+        for id in online_ids {
+            if let Some(dev) = dev_map.get(&id) {
+                alerts::emit_device_online_alert(&state, &tg_tx, dev).await;
+            }
+        }
+
+        for id in offline_ids {
+            if let Some(dev) = dev_map.get(&id) {
+                alerts::emit_device_offline_alert(&state, &tg_tx, dev, offline_mins).await;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_presence_tracker_transitions() {
+        let mut tracker = PresenceTracker::default();
+        tracker.seed(&[(1, true), (2, false)]);
+
+        // Perangkat 1 sudah online, query baru tidak boleh trigger ulang
+        assert!(!tracker.on_query(1, false, true));
+
+        // Perangkat 2 sebelumnya offline, query baru harus trigger online sekali
+        assert!(tracker.on_query(2, false, true));
+        assert!(!tracker.on_query(2, false, true));
+
+        // Perangkat 3 benar-benar baru: jangan trigger online ganda (sudah ada new_device)
+        assert!(!tracker.on_query(3, true, true));
+
+        // Reconcile: perangkat 1 jadi offline, perangkat 2 & 3 tetap online
+        let (on, off) = tracker.reconcile(&[(1, false), (2, true), (3, true)]);
+        assert!(on.is_empty());
+        assert_eq!(off, vec![1]);
+
+        // Reconcile lagi tanpa perubahan: tidak boleh trigger ulang
+        let (on2, off2) = tracker.reconcile(&[(1, false), (2, true), (3, true)]);
+        assert!(on2.is_empty());
+        assert!(off2.is_empty());
+
+        // Perangkat 1 kembali online via query
+        assert!(tracker.on_query(1, false, true));
+
+        // Perangkat 3 dihapus dari DB -> hilang dari tracker
+        let (on3, off3) = tracker.reconcile(&[(1, true), (2, true)]);
+        assert!(on3.is_empty());
+        assert!(off3.is_empty());
+        assert!(!tracker.states.contains_key(&3));
     }
 }

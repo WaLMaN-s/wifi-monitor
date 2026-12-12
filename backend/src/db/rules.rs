@@ -230,6 +230,13 @@ pub async fn get_setting(pool: &SqlitePool, key: &str) -> Result<Option<String>,
     Ok(row.map(|r| r.0))
 }
 
+pub async fn online_timeout_minutes(pool: &SqlitePool) -> i64 {
+    match get_setting(pool, "device_offline_minutes").await {
+        Ok(Some(v)) => v.trim().parse::<i64>().unwrap_or(2).clamp(1, 120),
+        _ => 2,
+    }
+}
+
 pub async fn set_setting(pool: &SqlitePool, key: &str, value: &str) -> Result<(), sqlx::Error> {
     let now = Utc::now().to_rfc3339();
     sqlx::query(
