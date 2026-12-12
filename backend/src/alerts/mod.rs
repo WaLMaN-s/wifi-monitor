@@ -210,7 +210,7 @@ pub async fn emit_device_online_alert(
     }
     let dev_label = devices::display_name(device);
     let msg = format!(
-        "Perangkat kembali online: {} ({}).",
+        "Perangkat terhubung ke WiFi: {} ({}).",
         dev_label, device.last_ip
     );
     emit_misc_alert(
@@ -239,7 +239,7 @@ pub async fn emit_device_offline_alert(
     let dev_label = devices::display_name(device);
     let last_active = format_local_time(&device.last_seen);
     let msg = format!(
-        "Perangkat menjadi offline: {} ({}) — tidak ada aktivitas selama {} menit (terakhir aktif {}).",
+        "Perangkat terputus dari WiFi: {} ({}) — tidak merespons di jaringan selama {} menit (terakhir terhubung {}).",
         dev_label, device.last_ip, offline_minutes, last_active
     );
     emit_misc_alert(

@@ -260,6 +260,29 @@ pub async fn list_all_devices(pool: &SqlitePool) -> Result<Vec<Device>, sqlx::Er
         .await
 }
 
+pub async fn touch_device_presence(
+    pool: &SqlitePool,
+    id: i64,
+    now_iso: &str,
+    new_ip: Option<&str>,
+) -> Result<(), sqlx::Error> {
+    if let Some(ip) = new_ip.map(str::trim).filter(|s| !s.is_empty()) {
+        sqlx::query("UPDATE devices SET last_seen = ?, last_ip = ? WHERE id = ?")
+            .bind(now_iso)
+            .bind(ip)
+            .bind(id)
+            .execute(pool)
+            .await?;
+    } else {
+        sqlx::query("UPDATE devices SET last_seen = ? WHERE id = ?")
+            .bind(now_iso)
+            .bind(id)
+            .execute(pool)
+            .await?;
+    }
+    Ok(())
+}
+
 pub async fn update_device(
     pool: &SqlitePool,
     id: i64,

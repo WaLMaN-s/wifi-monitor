@@ -253,9 +253,9 @@ pub async fn send_alert_notification(
     } else if alert.alert_type == "device_online" || alert.alert_type == "device_offline" {
         let is_online = alert.alert_type == "device_online";
         let header = if is_online {
-            "🟢 <b>Perangkat Online</b>"
+            "🟢 <b>Perangkat Terhubung WiFi</b>"
         } else {
-            "⚪ <b>Perangkat Offline</b>"
+            "⚪ <b>Perangkat Terputus dari WiFi</b>"
         };
         let mut msg = format!(
             "{}\n\n\

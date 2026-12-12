@@ -11,10 +11,219 @@ use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     fs,
+    net::IpAddr,
+    process::Stdio,
     sync::Arc,
     time::{Duration, Instant},
 };
-use tokio::sync::{mpsc, Mutex};
+use tokio::{
+    process::Command,
+    sync::{mpsc, Mutex},
+    task::JoinSet,
+};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct NeighEntry {
+    ip: String,
+    mac: Option<String>,
+    state: String,
+}
+
+fn parse_ip_neigh(output: &str) -> (HashMap<String, NeighEntry>, HashMap<String, NeighEntry>) {
+    let mut by_ip: HashMap<String, NeighEntry> = HashMap::new();
+    let mut by_mac: HashMap<String, NeighEntry> = HashMap::new();
+
+    for line in output.lines() {
+        let tokens: Vec<&str> = line.split_whitespace().collect();
+        if tokens.len() < 2 {
+            continue;
+        }
+        let ip = tokens[0].trim();
+        if ip.parse::<IpAddr>().is_err() {
+            continue;
+        }
+        let state = tokens.last().copied().unwrap_or("").to_ascii_uppercase();
+        let mut mac: Option<String> = None;
+        for w in tokens.windows(2) {
+            if w[0] == "lladdr" {
+                mac = devices::normalize_mac(w[1]);
+                break;
+            }
+        }
+        let entry = NeighEntry {
+            ip: ip.to_string(),
+            mac: mac.clone(),
+            state,
+        };
+        if let Some(ref m) = mac {
+            // Utamakan entri REACHABLE jika MAC muncul lebih dari sekali
+            let replace = match by_mac.get(m) {
+                None => true,
+                Some(prev) => prev.state != "REACHABLE" && entry.state == "REACHABLE",
+            };
+            if replace {
+                by_mac.insert(m.clone(), entry.clone());
+            }
+        }
+        by_ip.insert(ip.to_string(), entry);
+    }
+
+    (by_ip, by_mac)
+}
+
+/// Evaluasi apakah perangkat benar-benar terhubung di WiFi/LAN berdasarkan hasil ping + tabel ARP (`ip neigh`).
+/// Mengembalikan `Some(optional_updated_ip)` jika terhubung, atau `None` jika tidak merespons.
+fn evaluate_wifi_reachability(
+    device_ip: &str,
+    device_mac: Option<&str>,
+    ping_ok: bool,
+    neigh_by_ip: &HashMap<String, NeighEntry>,
+    neigh_by_mac: &HashMap<String, NeighEntry>,
+) -> Option<Option<String>> {
+    let norm_dev_mac = device_mac.and_then(devices::normalize_mac);
+
+    // 1. Jika MAC perangkat tercatat di tabel ARP dalam status REACHABLE (meski IP DHCP berubah / firewall blokir ping)
+    if let Some(ref mac) = norm_dev_mac {
+        if let Some(ne) = neigh_by_mac.get(mac) {
+            if ne.state == "REACHABLE" {
+                let updated_ip = if ne.ip != device_ip {
+                    Some(ne.ip.clone())
+                } else {
+                    None
+                };
+                return Some(updated_ip);
+            }
+        }
+    }
+
+    // 2. Jika ping ICMP ke IP perangkat sukses: pastikan IP belum dipakai MAC lain
+    if ping_ok {
+        if let Some(ref mac) = norm_dev_mac {
+            if let Some(ne) = neigh_by_ip.get(device_ip) {
+                if let Some(ref arp_mac) = ne.mac {
+                    if arp_mac != mac {
+                        return None;
+                    }
+                }
+            }
+        }
+        return Some(None);
+    }
+
+    // 3. Fallback: IP tercatat REACHABLE di ARP (mis. perangkat tanpa MAC tersimpan yang memblokir ICMP)
+    if let Some(ne) = neigh_by_ip.get(device_ip) {
+        if ne.state == "REACHABLE" {
+            let mac_ok = match (&norm_dev_mac, &ne.mac) {
+                (Some(expected), Some(actual)) => expected == actual,
+                _ => true,
+            };
+            if mac_ok {
+                return Some(None);
+            }
+        }
+    }
+
+    None
+}
+
+async fn ping_host_once(ip: &str) -> bool {
+    let Ok(parsed) = ip.trim().parse::<IpAddr>() else {
+        return false;
+    };
+    if parsed.is_loopback() {
+        return true;
+    }
+
+    let mut cmd = Command::new("ping");
+    if parsed.is_ipv6() {
+        cmd.arg("-6");
+    }
+    cmd.args(["-c", "1", "-W", "1", ip.trim()])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+
+    match tokio::time::timeout(Duration::from_secs(2), cmd.status()).await {
+        Ok(Ok(status)) => status.success(),
+        _ => false,
+    }
+}
+
+async fn read_ip_neigh_table() -> (HashMap<String, NeighEntry>, HashMap<String, NeighEntry>) {
+    let mut cmd = Command::new("ip");
+    cmd.args(["neigh", "show"])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null());
+    match tokio::time::timeout(Duration::from_secs(2), cmd.output()).await {
+        Ok(Ok(out)) if out.status.success() => {
+            let text = String::from_utf8_lossy(&out.stdout);
+            parse_ip_neigh(&text)
+        }
+        _ => (HashMap::new(), HashMap::new()),
+    }
+}
+
+/// Cek koneksi WiFi/LAN aktual untuk semua perangkat terdaftar secara paralel (ping + ARP).
+/// Perangkat yang masih merespons akan diperbarui `last_seen`-nya agar tidak dianggap offline saat idle.
+async fn probe_wifi_devices(state: &AppState, devices_list: &mut [crate::db::models::Device]) {
+    if devices_list.is_empty() {
+        return;
+    }
+
+    // Ping setiap IP unik secara paralel (dibatasi agar ringan)
+    let mut unique_ips: Vec<String> = Vec::new();
+    let mut seen_ips: HashSet<String> = HashSet::new();
+    for d in devices_list.iter() {
+        let ip = d.last_ip.trim();
+        if !ip.is_empty() && seen_ips.insert(ip.to_string()) {
+            unique_ips.push(ip.to_string());
+        }
+    }
+
+    let mut ping_results: HashMap<String, bool> = HashMap::with_capacity(unique_ips.len());
+    let mut join_set = JoinSet::new();
+    for ip in unique_ips {
+        join_set.spawn(async move {
+            let ok = ping_host_once(&ip).await;
+            (ip, ok)
+        });
+    }
+    while let Some(res) = join_set.join_next().await {
+        if let Ok((ip, ok)) = res {
+            ping_results.insert(ip, ok);
+        }
+    }
+
+    // Baca tabel ARP/neighbor setelah ping agar status REACHABLE terbaru ikut tertangkap
+    let (neigh_by_ip, neigh_by_mac) = read_ip_neigh_table().await;
+    let now_iso = Utc::now().to_rfc3339();
+
+    for dev in devices_list.iter_mut() {
+        let ping_ok = ping_results.get(dev.last_ip.trim()).copied().unwrap_or(false);
+        if let Some(updated_ip) = evaluate_wifi_reachability(
+            dev.last_ip.trim(),
+            dev.mac.as_deref(),
+            ping_ok,
+            &neigh_by_ip,
+            &neigh_by_mac,
+        ) {
+            if devices::touch_device_presence(
+                &state.db,
+                dev.id,
+                &now_iso,
+                updated_ip.as_deref(),
+            )
+            .await
+            .is_ok()
+            {
+                dev.last_seen = now_iso.clone();
+                if let Some(ip) = updated_ip {
+                    dev.last_ip = ip;
+                }
+            }
+        }
+    }
+}
 
 #[derive(Default)]
 struct PresenceTracker {
@@ -107,10 +316,11 @@ pub fn spawn_collector_and_processor(
             }
         }
 
-        // Seed status online/offline awal dari DB agar restart tidak menimbulkan spam notifikasi
+        // Probe koneksi WiFi aktual dulu lalu seed status awal agar restart tidak menimbulkan spam notifikasi
         let offline_mins = rules::online_timeout_minutes(&state.db).await;
-        let cutoff = Utc::now() - ChronoDuration::minutes(offline_mins);
-        if let Ok(all_devs) = devices::list_all_devices(&state.db).await {
+        if let Ok(mut all_devs) = devices::list_all_devices(&state.db).await {
+            probe_wifi_devices(&state, &mut all_devs).await;
+            let cutoff = Utc::now() - ChronoDuration::minutes(offline_mins);
             let initial: Vec<(i64, bool)> = all_devs
                 .iter()
                 .map(|d| (d.id, is_device_last_seen_online(&d.last_seen, cutoff)))
@@ -551,12 +761,15 @@ async fn run_presence_monitor_loop(
         tokio::time::sleep(Duration::from_secs(15)).await;
 
         let offline_mins = rules::online_timeout_minutes(&state.db).await;
-        let cutoff = Utc::now() - ChronoDuration::minutes(offline_mins);
 
-        let Ok(all_devs) = devices::list_all_devices(&state.db).await else {
+        let Ok(mut all_devs) = devices::list_all_devices(&state.db).await else {
             continue;
         };
 
+        // Aktif cek perangkat yang masih terhubung di WiFi/LAN (ping + ARP)
+        probe_wifi_devices(&state, &mut all_devs).await;
+
+        let cutoff = Utc::now() - ChronoDuration::minutes(offline_mins);
         let snapshot: Vec<(i64, bool)> = all_devs
             .iter()
             .map(|d| (d.id, is_device_last_seen_online(&d.last_seen, cutoff)))
@@ -590,6 +803,49 @@ async fn run_presence_monitor_loop(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_parse_ip_neigh_and_wifi_reachability() {
+        let sample = "\
+192.168.1.2 dev wlp2s0 lladdr 3c:13:5a:44:7f:91 REACHABLE
+192.168.1.5 dev wlp2s0 lladdr b2:4b:62:ee:1f:b9 DELAY
+192.168.1.3 dev wlp2s0 INCOMPLETE
+192.168.1.9 dev wlp2s0 lladdr aa:bb:cc:dd:ee:ff REACHABLE
+";
+        let (by_ip, by_mac) = parse_ip_neigh(sample);
+        assert_eq!(by_ip.get("192.168.1.2").unwrap().state, "REACHABLE");
+        assert_eq!(by_mac.get("b2:4b:62:ee:1f:b9").unwrap().ip, "192.168.1.5");
+
+        // 1. Perangkat merespons ping & MAC cocok -> online
+        assert_eq!(
+            evaluate_wifi_reachability("192.168.1.5", Some("b2:4b:62:ee:1f:b9"), true, &by_ip, &by_mac),
+            Some(None)
+        );
+
+        // 2. Perangkat tidak merespons ping tapi ARP REACHABLE (mis. Windows firewall) -> online
+        assert_eq!(
+            evaluate_wifi_reachability("192.168.1.2", Some("3c:13:5a:44:7f:91"), false, &by_ip, &by_mac),
+            Some(None)
+        );
+
+        // 3. Perangkat pindah IP DHCP tapi MAC masih REACHABLE di IP baru -> online + update IP
+        assert_eq!(
+            evaluate_wifi_reachability("192.168.1.50", Some("aa:bb:cc:dd:ee:ff"), false, &by_ip, &by_mac),
+            Some(Some("192.168.1.9".to_string()))
+        );
+
+        // 4. IP lama sekarang dipakai perangkat dengan MAC berbeda -> BUKAN perangkat ini
+        assert_eq!(
+            evaluate_wifi_reachability("192.168.1.5", Some("11:22:33:44:55:66"), true, &by_ip, &by_mac),
+            None
+        );
+
+        // 5. Tidak merespons ping dan ARP INCOMPLETE -> offline
+        assert_eq!(
+            evaluate_wifi_reachability("192.168.1.3", Some("86:1b:70:5d:be:2b"), false, &by_ip, &by_mac),
+            None
+        );
+    }
 
     #[test]
     fn test_presence_tracker_transitions() {

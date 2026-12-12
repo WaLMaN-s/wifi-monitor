@@ -670,11 +670,11 @@ export const Aturan: React.FC<{ onSettingsUpdated?: () => void }> = ({
                     { key: 'alert_on_new_device', label: 'Kirim alert jika ada perangkat baru' },
                     {
                       key: 'alert_on_device_online',
-                      label: 'Kirim notifikasi saat perangkat kembali online',
+                      label: 'Kirim notifikasi saat perangkat terhubung ke WiFi',
                     },
                     {
                       key: 'alert_on_device_offline',
-                      label: 'Kirim notifikasi saat perangkat menjadi offline',
+                      label: 'Kirim notifikasi saat perangkat terputus dari WiFi',
                     },
                     {
                       key: 'alert_on_randomized_mac',
