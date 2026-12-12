@@ -247,9 +247,13 @@ pub async fn update_settings(
                 | "sound_enabled"
                 | "tab_flash_enabled"
                 | "alert_on_new_device"
+                | "alert_on_device_online"
+                | "alert_on_device_offline"
+                | "device_offline_minutes"
                 | "alert_on_randomized_mac"
                 | "alert_on_collector_error"
                 | "alert_on_bypass"
+                | "alert_on_server_health"
         );
         if allowed {
             rules::set_setting(&state.db, &k, v.trim()).await?;

@@ -93,7 +93,8 @@ pub async fn get_one(
     )
     .await?;
 
-    let online_cutoff = Utc::now() - Duration::minutes(15);
+    let online_mins = crate::db::rules::online_timeout_minutes(&state.db).await;
+    let online_cutoff = Utc::now() - Duration::minutes(online_mins);
     let is_online = chrono::DateTime::parse_from_rfc3339(&device.last_seen)
         .map(|dt| dt.with_timezone(&Utc) >= online_cutoff)
         .unwrap_or(false);

@@ -254,6 +254,35 @@ pub async fn get_device_by_id(pool: &SqlitePool, id: i64) -> Result<Option<Devic
         .await
 }
 
+pub async fn list_all_devices(pool: &SqlitePool) -> Result<Vec<Device>, sqlx::Error> {
+    sqlx::query_as::<_, Device>("SELECT * FROM devices ORDER BY id ASC")
+        .fetch_all(pool)
+        .await
+}
+
+pub async fn touch_device_presence(
+    pool: &SqlitePool,
+    id: i64,
+    now_iso: &str,
+    new_ip: Option<&str>,
+) -> Result<(), sqlx::Error> {
+    if let Some(ip) = new_ip.map(str::trim).filter(|s| !s.is_empty()) {
+        sqlx::query("UPDATE devices SET last_seen = ?, last_ip = ? WHERE id = ?")
+            .bind(now_iso)
+            .bind(ip)
+            .bind(id)
+            .execute(pool)
+            .await?;
+    } else {
+        sqlx::query("UPDATE devices SET last_seen = ? WHERE id = ?")
+            .bind(now_iso)
+            .bind(id)
+            .execute(pool)
+            .await?;
+    }
+    Ok(())
+}
+
 pub async fn update_device(
     pool: &SqlitePool,
     id: i64,
@@ -343,7 +372,8 @@ pub async fn list_device_summaries(
         top_cat_map.entry(dev_id).or_insert(cat);
     }
 
-    let online_cutoff = Utc::now() - Duration::minutes(15);
+    let online_mins = crate::db::rules::online_timeout_minutes(pool).await;
+    let online_cutoff = Utc::now() - Duration::minutes(online_mins);
 
     Ok(devices
         .into_iter()

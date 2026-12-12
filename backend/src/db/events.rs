@@ -191,7 +191,8 @@ pub async fn get_overview_stats(
     today_start_iso: &str,
     since_24h_iso: &str,
 ) -> Result<(i64, i64, i64, Vec<HourlyStat>, Vec<CategoryStat>), sqlx::Error> {
-    let active_cutoff = (Utc::now() - Duration::minutes(15)).to_rfc3339();
+    let online_mins = crate::db::rules::online_timeout_minutes(pool).await;
+    let active_cutoff = (Utc::now() - Duration::minutes(online_mins)).to_rfc3339();
     let (active_devices,): (i64,) =
         sqlx::query_as("SELECT COUNT(*) FROM devices WHERE last_seen >= ?")
             .bind(active_cutoff)

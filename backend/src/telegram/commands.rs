@@ -250,14 +250,57 @@ pub async fn send_alert_notification(
                 inline_keyboard: vec![row1, row2],
             })),
         )
+    } else if alert.alert_type == "device_online" || alert.alert_type == "device_offline" {
+        let is_online = alert.alert_type == "device_online";
+        let header = if is_online {
+            "🟢 <b>Perangkat Terhubung WiFi</b>"
+        } else {
+            "⚪ <b>Perangkat Terputus dari WiFi</b>"
+        };
+        let mut msg = format!(
+            "{}\n\n\
+             📱 Perangkat: <b>{}</b> ({})\n\
+             ℹ️ {}\n\
+             🕒 Waktu: {}",
+            header,
+            html_escape(dev_name),
+            html_escape(dev_ip),
+            html_escape(&alert.message),
+            html_escape(&time_str),
+        );
+        if !state.config.dashboard_public_url.trim().is_empty() {
+            if let Some(dev_id) = alert.device_id {
+                msg.push_str(&format!(
+                    "\n🔗 Dashboard: {}/perangkat/{}",
+                    html_escape(state.config.dashboard_public_url.trim_end_matches('/')),
+                    dev_id
+                ));
+            }
+        }
+        let mut row = Vec::new();
+        if let Some(dev_id) = alert.device_id {
+            row.push(inline_btn("🔍 Lihat detail", format!("detail:{}", dev_id)));
+        }
+        row.push(inline_btn("🏠 Menu", "cmd:menu_new"));
+        (
+            msg,
+            Some(ReplyMarkup::Inline(InlineKeyboardMarkup {
+                inline_keyboard: vec![row],
+            })),
+        )
     } else {
         let msg = format!(
             "🔔 <b>Notifikasi Monitor WiFi</b>\n\n{}\n🕒 Waktu: {}",
             html_escape(&alert.message),
             html_escape(&time_str),
         );
+        let mut row = Vec::new();
+        if let Some(dev_id) = alert.device_id {
+            row.push(inline_btn("🔍 Lihat detail", format!("detail:{}", dev_id)));
+        }
+        row.push(inline_btn("🏠 Menu", "cmd:menu_new"));
         let kb = InlineKeyboardMarkup {
-            inline_keyboard: vec![vec![inline_btn("🏠 Menu", "cmd:menu_new")]],
+            inline_keyboard: vec![row],
         };
         (msg, Some(ReplyMarkup::Inline(kb)))
     };
@@ -411,7 +454,7 @@ async fn handle_callback(
         let _ = client
             .answer_callback(callback_id, "Memuat detail perangkat...")
             .await;
-        let (reply, kb) = build_device_detail_view(state, dev_id, 7, "all").await;
+        let (reply, kb) = build_device_detail_view(state, dev_id, "all").await;
         let _ = client
             .send_message(chat_id, &reply, Some(ReplyMarkup::Inline(kb)))
             .await;
@@ -424,47 +467,47 @@ async fn handle_callback(
         };
         session.clear_search(chat_id);
         let _ = client.answer_callback(callback_id, "Memuat perangkat...").await;
-        let (reply, kb) = build_device_detail_view(state, dev_id, 7, "all").await;
+        let (reply, kb) = build_device_detail_view(state, dev_id, "all").await;
         send_or_edit_inline(client, chat_id, message_id, &reply, kb).await;
     } else if let Some(rest) = data.strip_prefix("dv:") {
-        // Format: dv:<device_id>:<days>:<category>
-        let parts: Vec<&str> = rest.splitn(3, ':').collect();
-        if parts.len() != 3 {
-            let _ = client.answer_callback(callback_id, "Format filter tidak valid").await;
-            return;
-        }
-        let Ok(dev_id) = parts[0].parse::<i64>() else {
+        // Format: dv:<device_id>:<category> (kompatibel juga dengan format lama dv:<device_id>:<days>:<category>)
+        let parts: Vec<&str> = rest.split(':').collect();
+        let (dev_str, cat) = match parts.as_slice() {
+            [d, c] => (*d, *c),
+            [d, _days, c] => (*d, *c),
+            _ => {
+                let _ = client
+                    .answer_callback(callback_id, "Format filter tidak valid")
+                    .await;
+                return;
+            }
+        };
+        let Ok(dev_id) = dev_str.parse::<i64>() else {
             let _ = client.answer_callback(callback_id, "ID perangkat tidak valid").await;
             return;
         };
-        let days = parts[1].parse::<i64>().unwrap_or(7).clamp(1, 90);
-        let cat = parts[2];
         session.clear_search(chat_id);
         let toast = if cat == "all" {
-            format!("History {} hari", days)
+            "Memuat riwayat terbaru...".to_string()
         } else {
             format!("Filter: {}", category_label(cat))
         };
         let _ = client.answer_callback(callback_id, &toast).await;
-        let (reply, kb) = build_device_detail_view(state, dev_id, days, cat).await;
+        let (reply, kb) = build_device_detail_view(state, dev_id, cat).await;
         send_or_edit_inline(client, chat_id, message_id, &reply, kb).await;
     } else if let Some(rest) = data.strip_prefix("dh_ask:") {
-        // Format: dh_ask:<device_id>:<days>
-        let parts: Vec<&str> = rest.splitn(2, ':').collect();
-        let Ok(dev_id) = parts.first().copied().unwrap_or("").parse::<i64>() else {
+        // Format: dh_ask:<device_id> (kompatibel juga dengan dh_ask:<device_id>:<days>)
+        let dev_str = rest.split(':').next().unwrap_or("");
+        let Ok(dev_id) = dev_str.parse::<i64>() else {
             let _ = client.answer_callback(callback_id, "ID perangkat tidak valid").await;
             return;
         };
-        let days = parts
-            .get(1)
-            .and_then(|s| s.parse::<i64>().ok())
-            .unwrap_or(7);
         let _ = client.answer_callback(callback_id, "Pilih jenis hapus history").await;
-        let (reply, kb) = build_clear_history_confirm_view(state, dev_id, days).await;
+        let (reply, kb) = build_clear_history_confirm_view(state, dev_id).await;
         send_or_edit_inline(client, chat_id, message_id, &reply, kb).await;
     } else if let Some(rest) = data.strip_prefix("dh_do:") {
-        // Format: dh_do:<device_id>:<older_than_days_or_0>:<return_days>
-        let parts: Vec<&str> = rest.splitn(3, ':').collect();
+        // Format: dh_do:<device_id>:<older_than_days_or_0> (kompatibel juga dengan 3 segmen lama)
+        let parts: Vec<&str> = rest.split(':').collect();
         let Ok(dev_id) = parts.first().copied().unwrap_or("").parse::<i64>() else {
             let _ = client.answer_callback(callback_id, "ID perangkat tidak valid").await;
             return;
@@ -473,10 +516,6 @@ async fn handle_callback(
             .get(1)
             .and_then(|s| s.parse::<i64>().ok())
             .unwrap_or(0);
-        let ret_days = parts
-            .get(2)
-            .and_then(|s| s.parse::<i64>().ok())
-            .unwrap_or(7);
         let older_opt = if older > 0 { Some(older) } else { None };
         match devices::clear_device_history(&state.db, dev_id, older_opt, true).await {
             Ok((del_ev, del_al)) => {
@@ -491,7 +530,7 @@ async fn handle_callback(
                         &format!("Terhapus {} log & {} alert", del_ev, del_al),
                     )
                     .await;
-                let (mut reply, kb) = build_device_detail_view(state, dev_id, ret_days, "all").await;
+                let (mut reply, kb) = build_device_detail_view(state, dev_id, "all").await;
                 reply.push_str(&format!(
                     "\n\n🧹 <i>Berhasil menghapus {} log DNS & {} alert.</i>",
                     del_ev, del_al
@@ -906,15 +945,6 @@ async fn build_search_view(state: &AppState, query: &str) -> (String, InlineKeyb
     (text, kb)
 }
 
-fn range_label(days: i64) -> &'static str {
-    match days {
-        1 => "24 Jam",
-        7 => "1 Minggu",
-        30 => "1 Bulan",
-        _ => "Kustom",
-    }
-}
-
 fn short_cat_btn_label(cat: &str, count: i64, active: bool) -> String {
     let base = match cat {
         "pornografi" => "🔞 Porn",
@@ -936,7 +966,6 @@ fn short_cat_btn_label(cat: &str, count: i64, active: bool) -> String {
 async fn build_clear_history_confirm_view(
     state: &AppState,
     device_id: i64,
-    days: i64,
 ) -> (String, InlineKeyboardMarkup) {
     let name = match devices::get_device_by_id(&state.db, device_id).await {
         Ok(Some(dev)) => devices::display_name(&dev),
@@ -951,13 +980,13 @@ async fn build_clear_history_confirm_view(
         inline_keyboard: vec![
             vec![inline_btn(
                 "⚠️ Hapus Log > 7 Hari",
-                format!("dh_do:{}:7:{}", device_id, days),
+                format!("dh_do:{}:7", device_id),
             )],
             vec![inline_btn(
                 "🔥 Hapus SEMUA History Perangkat Ini",
-                format!("dh_do:{}:0:{}", device_id, days),
+                format!("dh_do:{}:0", device_id),
             )],
-            vec![inline_btn("⬅️ Batal", format!("dv:{}:{}:all", device_id, days))],
+            vec![inline_btn("⬅️ Batal", format!("dv:{}:all", device_id))],
         ],
     };
     (text, kb)
@@ -966,7 +995,6 @@ async fn build_clear_history_confirm_view(
 async fn build_device_detail_view(
     state: &AppState,
     device_id: i64,
-    days: i64,
     category: &str,
 ) -> (String, InlineKeyboardMarkup) {
     let Ok(Some(dev)) = devices::get_device_by_id(&state.db, device_id).await else {
@@ -986,13 +1014,15 @@ async fn build_device_detail_view(
     } else {
         Some(category)
     };
-    let analytics = devices::get_device_analytics_range(&state.db, device_id, days, None, cat_opt)
-        .await
-        .ok();
+    let retention_days = state.config.retention.default_days.clamp(1, 365);
+    let analytics =
+        devices::get_device_analytics_range(&state.db, device_id, retention_days, None, cat_opt)
+            .await
+            .ok();
 
     let name = devices::display_name(&dev);
     let mac = dev.mac.as_deref().unwrap_or("-");
-    let r_label = range_label(days);
+    let max_logs = state.config.retention.max_logs_per_device;
 
     let mut lines = vec![
         format!("📱 <b>Detail Perangkat: {}</b>", html_escape(&name)),
@@ -1008,10 +1038,17 @@ async fn build_device_detail_view(
         for c in &an.categories {
             cat_counts.insert(c.category.clone(), c.count);
         }
-        lines.push(format!(
-            "📅 Rentang: <b>{}</b> | Total query: <b>{}</b> ({} baris log)",
-            r_label, an.total_queries, an.stored_rows
-        ));
+        if max_logs > 0 {
+            lines.push(format!(
+                "📊 Total query: <b>{}</b> ({}/{} baris log)",
+                an.total_queries, an.stored_rows, max_logs
+            ));
+        } else {
+            lines.push(format!(
+                "📊 Total query: <b>{}</b> ({} baris log)",
+                an.total_queries, an.stored_rows
+            ));
+        }
 
         if let Some(active_cat) = cat_opt {
             lines.push(format!(
@@ -1031,15 +1068,11 @@ async fn build_device_detail_view(
         if an.top_domains.is_empty() {
             if let Some(active_cat) = cat_opt {
                 lines.push(format!(
-                    "\n<i>Tidak ada riwayat kategori {} dalam {} terakhir.</i>",
+                    "\n<i>Tidak ada riwayat kategori {} yang tersimpan.</i>",
                     html_escape(category_label(active_cat)),
-                    r_label
                 ));
             } else {
-                lines.push(format!(
-                    "\n<i>Belum ada riwayat domain dalam {} terakhir.</i>",
-                    r_label
-                ));
+                lines.push("\n<i>Belum ada riwayat domain yang tersimpan.</i>".to_string());
             }
         } else {
             let heading = match cat_opt {
@@ -1082,22 +1115,7 @@ async fn build_device_detail_view(
 
     let active_cat_key = cat_opt.unwrap_or("all");
     let mut rows: Vec<Vec<InlineKeyboardButton>> = vec![
-        // Row 1: Rentang waktu (24 Jam / 1 Minggu / 1 Bulan)
-        vec![
-            inline_btn(
-                if days == 1 { "• 24 Jam" } else { "24 Jam" },
-                format!("dv:{}:1:{}", device_id, active_cat_key),
-            ),
-            inline_btn(
-                if days == 7 { "• 1 Minggu" } else { "1 Minggu" },
-                format!("dv:{}:7:{}", device_id, active_cat_key),
-            ),
-            inline_btn(
-                if days == 30 { "• 1 Bulan" } else { "1 Bulan" },
-                format!("dv:{}:30:{}", device_id, active_cat_key),
-            ),
-        ],
-        // Row 2: Kategori berbahaya (Porn, Judol, Malware)
+        // Row 1: Kategori berbahaya (Porn, Judol, Malware)
         vec![
             inline_btn(
                 short_cat_btn_label(
@@ -1105,7 +1123,7 @@ async fn build_device_detail_view(
                     cat_counts.get("pornografi").copied().unwrap_or(0),
                     active_cat_key == "pornografi",
                 ),
-                format!("dv:{}:{}:pornografi", device_id, days),
+                format!("dv:{}:pornografi", device_id),
             ),
             inline_btn(
                 short_cat_btn_label(
@@ -1113,7 +1131,7 @@ async fn build_device_detail_view(
                     cat_counts.get("judi_online").copied().unwrap_or(0),
                     active_cat_key == "judi_online",
                 ),
-                format!("dv:{}:{}:judi_online", device_id, days),
+                format!("dv:{}:judi_online", device_id),
             ),
             inline_btn(
                 short_cat_btn_label(
@@ -1121,10 +1139,10 @@ async fn build_device_detail_view(
                     cat_counts.get("malware_phishing").copied().unwrap_or(0),
                     active_cat_key == "malware_phishing",
                 ),
-                format!("dv:{}:{}:malware_phishing", device_id, days),
+                format!("dv:{}:malware_phishing", device_id),
             ),
         ],
-        // Row 3: Kategori umum (Sosmed, Game, Streaming)
+        // Row 2: Kategori umum (Sosmed, Game, Streaming)
         vec![
             inline_btn(
                 short_cat_btn_label(
@@ -1132,7 +1150,7 @@ async fn build_device_detail_view(
                     cat_counts.get("sosmed").copied().unwrap_or(0),
                     active_cat_key == "sosmed",
                 ),
-                format!("dv:{}:{}:sosmed", device_id, days),
+                format!("dv:{}:sosmed", device_id),
             ),
             inline_btn(
                 short_cat_btn_label(
@@ -1140,7 +1158,7 @@ async fn build_device_detail_view(
                     cat_counts.get("game").copied().unwrap_or(0),
                     active_cat_key == "game",
                 ),
-                format!("dv:{}:{}:game", device_id, days),
+                format!("dv:{}:game", device_id),
             ),
             inline_btn(
                 short_cat_btn_label(
@@ -1148,20 +1166,20 @@ async fn build_device_detail_view(
                     cat_counts.get("streaming").copied().unwrap_or(0),
                     active_cat_key == "streaming",
                 ),
-                format!("dv:{}:{}:streaming", device_id, days),
+                format!("dv:{}:streaming", device_id),
             ),
         ],
     ];
 
     if active_cat_key != "all" {
         rows.push(vec![
-            inline_btn("📋 Semua Kategori", format!("dv:{}:{}:all", device_id, days)),
-            inline_btn("🗑 Hapus History", format!("dh_ask:{}:{}", device_id, days)),
+            inline_btn("📋 Semua Kategori", format!("dv:{}:all", device_id)),
+            inline_btn("🗑 Hapus History", format!("dh_ask:{}", device_id)),
         ]);
     } else {
         rows.push(vec![
-            inline_btn("🔄 Refresh", format!("dv:{}:{}:all", device_id, days)),
-            inline_btn("🗑 Hapus History", format!("dh_ask:{}:{}", device_id, days)),
+            inline_btn("🔄 Refresh", format!("dv:{}:all", device_id)),
+            inline_btn("🗑 Hapus History", format!("dh_ask:{}", device_id)),
         ]);
     }
 

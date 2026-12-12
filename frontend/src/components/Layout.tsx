@@ -1,15 +1,23 @@
-import React, { useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
 import {
   Activity,
   BellRing,
+  Box,
+  ChevronDown,
+  ChevronRight,
+  Database,
+  Gauge,
   Home,
   Laptop,
   LogOut,
   Menu,
   Moon,
+  Network,
+  Server,
   Sliders,
   Sun,
+  Terminal,
   X,
 } from 'lucide-react';
 import { AlertWithDevice, NetworkStatusResponse, SystemHealth } from '../lib/api';
@@ -32,12 +40,19 @@ interface LayoutProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS = [
+const PRIMARY_NAV = [
   { to: '/', label: 'Beranda', icon: Home },
   { to: '/feed', label: 'Feed Live', icon: Activity },
   { to: '/perangkat', label: 'Perangkat', icon: Laptop },
   { to: '/alert', label: 'Alert', icon: BellRing },
-  { to: '/aturan', label: 'Aturan & Laporan', icon: Sliders },
+];
+
+const SERVER_SUB_NAV = [
+  { to: '/server', label: 'Ringkasan', icon: Gauge, end: true },
+  { to: '/server/layanan', label: 'Layanan', icon: Database, end: false },
+  { to: '/server/docker', label: 'Docker', icon: Box, end: false },
+  { to: '/server/proses', label: 'Proses', icon: Terminal, end: false },
+  { to: '/server/port', label: 'Port Terbuka', icon: Network, end: false },
 ];
 
 export const Layout: React.FC<LayoutProps> = ({
@@ -54,8 +69,17 @@ export const Layout: React.FC<LayoutProps> = ({
   onLogout,
   children,
 }) => {
+  const location = useLocation();
+  const isServerRoute = location.pathname.startsWith('/server');
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [serverMenuOpen, setServerMenuOpen] = useState(true);
   const { theme, toggleTheme } = useTheme();
+
+  useEffect(() => {
+    if (isServerRoute) {
+      setServerMenuOpen(true);
+    }
+  }, [isServerRoute]);
 
   const dnsHealthy = health ? health.adguard_ok && health.adguard_running : false;
   const wifi = networkStatus?.wifi ?? null;
@@ -83,34 +107,106 @@ export const Layout: React.FC<LayoutProps> = ({
           </div>
         </div>
 
-        <nav className="flex-1 space-y-0.5 overflow-y-auto p-2.5">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/'}
-                className={({ isActive }) =>
-                  `relative flex items-center justify-between rounded-md px-3 py-2 text-sm transition ${
-                    isActive
-                      ? 'bg-[#eff1f3] font-semibold text-[#1f2328] before:absolute before:bottom-1.5 before:left-0 before:top-1.5 before:w-[3px] before:rounded-r before:bg-[#0969da]'
-                      : 'font-normal text-[#59636e] hover:bg-[#f6f8fa] hover:text-[#1f2328]'
-                  }`
-                }
-              >
-                <span className="flex items-center gap-2.5">
-                  <Icon className="h-4 w-4 shrink-0" />
-                  {item.label}
-                </span>
-                {item.to === '/alert' && unreadCount > 0 && (
-                  <span className="rounded-full bg-[#cf222e] px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                    {unreadCount}
+        <nav className="flex-1 space-y-4 overflow-y-auto p-2.5">
+          {/* Pemantauan WiFi */}
+          <div className="space-y-0.5">
+            <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#59636e]">
+              Pemantauan
+            </div>
+            {PRIMARY_NAV.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.to === '/'}
+                  className={({ isActive }) =>
+                    `relative flex items-center justify-between rounded-md px-3 py-2 text-sm transition ${
+                      isActive
+                        ? 'bg-[#eff1f3] font-semibold text-[#1f2328] before:absolute before:bottom-1.5 before:left-0 before:top-1.5 before:w-[3px] before:rounded-r before:bg-[#0969da]'
+                        : 'font-normal text-[#59636e] hover:bg-[#f6f8fa] hover:text-[#1f2328]'
+                    }`
+                  }
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {item.label}
                   </span>
-                )}
-              </NavLink>
-            );
-          })}
+                  {item.to === '/alert' && unreadCount > 0 && (
+                    <span className="rounded-full bg-[#cf222e] px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                      {unreadCount}
+                    </span>
+                  )}
+                </NavLink>
+              );
+            })}
+          </div>
+
+          {/* Infrastruktur & Sistem */}
+          <div className="space-y-0.5">
+            <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#59636e]">
+              Infrastruktur &amp; Sistem
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setServerMenuOpen((o) => !o)}
+              className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-sm transition ${
+                isServerRoute
+                  ? 'font-semibold text-[#1f2328] hover:bg-[#f6f8fa]'
+                  : 'font-normal text-[#59636e] hover:bg-[#f6f8fa] hover:text-[#1f2328]'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Server className="h-4 w-4 shrink-0" />
+                Server
+              </span>
+              {serverMenuOpen ? (
+                <ChevronDown className="h-3.5 w-3.5 text-[#59636e]" />
+              ) : (
+                <ChevronRight className="h-3.5 w-3.5 text-[#59636e]" />
+              )}
+            </button>
+
+            {serverMenuOpen && (
+              <div className="ml-4 space-y-0.5 border-l border-[#d0d7de] pl-2.5">
+                {SERVER_SUB_NAV.map((sub) => {
+                  const Icon = sub.icon;
+                  return (
+                    <NavLink
+                      key={sub.to}
+                      to={sub.to}
+                      end={sub.end}
+                      className={({ isActive }) =>
+                        `relative flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition ${
+                          isActive
+                            ? 'bg-[#eff1f3] font-semibold text-[#0969da]'
+                            : 'font-normal text-[#59636e] hover:bg-[#f6f8fa] hover:text-[#1f2328]'
+                        }`
+                      }
+                    >
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      {sub.label}
+                    </NavLink>
+                  );
+                })}
+              </div>
+            )}
+
+            <NavLink
+              to="/aturan"
+              className={({ isActive }) =>
+                `relative flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition ${
+                  isActive
+                    ? 'bg-[#eff1f3] font-semibold text-[#1f2328] before:absolute before:bottom-1.5 before:left-0 before:top-1.5 before:w-[3px] before:rounded-r before:bg-[#0969da]'
+                    : 'font-normal text-[#59636e] hover:bg-[#f6f8fa] hover:text-[#1f2328]'
+                }`
+              }
+            >
+              <Sliders className="h-4 w-4 shrink-0" />
+              Aturan &amp; Laporan
+            </NavLink>
+          </div>
         </nav>
 
         <div className="border-t border-[#d0d7de] bg-[#f6f8fa] px-4 py-3 text-xs text-[#59636e]">
@@ -157,28 +253,100 @@ export const Layout: React.FC<LayoutProps> = ({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <nav className="space-y-0.5">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    end={item.to === '/'}
-                    onClick={() => setMobileOpen(false)}
-                    className={({ isActive }) =>
-                      `flex items-center gap-2.5 rounded-md px-3 py-2 text-sm ${
-                        isActive
-                          ? 'bg-[#eff1f3] font-semibold text-[#1f2328]'
-                          : 'text-[#59636e] hover:bg-[#f6f8fa] hover:text-[#1f2328]'
-                      }`
-                    }
-                  >
-                    <Icon className="h-4 w-4" />
-                    {item.label}
-                  </NavLink>
-                );
-              })}
+            <nav className="space-y-4 overflow-y-auto">
+              <div className="space-y-0.5">
+                <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#59636e]">
+                  Pemantauan
+                </div>
+                {PRIMARY_NAV.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.to === '/'}
+                      onClick={() => setMobileOpen(false)}
+                      className={({ isActive }) =>
+                        `flex items-center justify-between rounded-md px-3 py-2 text-sm ${
+                          isActive
+                            ? 'bg-[#eff1f3] font-semibold text-[#1f2328]'
+                            : 'text-[#59636e] hover:bg-[#f6f8fa] hover:text-[#1f2328]'
+                        }`
+                      }
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icon className="h-4 w-4" />
+                        {item.label}
+                      </span>
+                      {item.to === '/alert' && unreadCount > 0 && (
+                        <span className="rounded-full bg-[#cf222e] px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                          {unreadCount}
+                        </span>
+                      )}
+                    </NavLink>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-0.5">
+                <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#59636e]">
+                  Infrastruktur &amp; Sistem
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setServerMenuOpen((o) => !o)}
+                  className="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm text-[#59636e] hover:bg-[#f6f8fa] hover:text-[#1f2328]"
+                >
+                  <span className="flex items-center gap-2.5 font-medium text-[#1f2328]">
+                    <Server className="h-4 w-4" />
+                    Server
+                  </span>
+                  {serverMenuOpen ? (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  )}
+                </button>
+                {serverMenuOpen && (
+                  <div className="ml-4 space-y-0.5 border-l border-[#d0d7de] pl-2.5">
+                    {SERVER_SUB_NAV.map((sub) => {
+                      const Icon = sub.icon;
+                      return (
+                        <NavLink
+                          key={sub.to}
+                          to={sub.to}
+                          end={sub.end}
+                          onClick={() => setMobileOpen(false)}
+                          className={({ isActive }) =>
+                            `flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs ${
+                              isActive
+                                ? 'bg-[#eff1f3] font-semibold text-[#0969da]'
+                                : 'text-[#59636e] hover:bg-[#f6f8fa] hover:text-[#1f2328]'
+                            }`
+                          }
+                        >
+                          <Icon className="h-3.5 w-3.5" />
+                          {sub.label}
+                        </NavLink>
+                      );
+                    })}
+                  </div>
+                )}
+                <NavLink
+                  to="/aturan"
+                  onClick={() => setMobileOpen(false)}
+                  className={({ isActive }) =>
+                    `flex items-center gap-2.5 rounded-md px-3 py-2 text-sm ${
+                      isActive
+                        ? 'bg-[#eff1f3] font-semibold text-[#1f2328]'
+                        : 'text-[#59636e] hover:bg-[#f6f8fa] hover:text-[#1f2328]'
+                    }`
+                  }
+                >
+                  <Sliders className="h-4 w-4" />
+                  Aturan &amp; Laporan
+                </NavLink>
+              </div>
             </nav>
           </aside>
         </div>

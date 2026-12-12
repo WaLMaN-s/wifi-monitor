@@ -7,14 +7,286 @@ use crate::{
     db::{devices, events, models::{AlertWithDevice, DnsEventWithDevice}, rules},
     state::{AppState, RawDnsQuery, WsMessage},
 };
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     fs,
+    net::IpAddr,
+    process::Stdio,
     sync::Arc,
     time::{Duration, Instant},
 };
-use tokio::sync::mpsc;
+use tokio::{
+    process::Command,
+    sync::{mpsc, Mutex},
+    task::JoinSet,
+};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct NeighEntry {
+    ip: String,
+    mac: Option<String>,
+    state: String,
+}
+
+fn parse_ip_neigh(output: &str) -> (HashMap<String, NeighEntry>, HashMap<String, NeighEntry>) {
+    let mut by_ip: HashMap<String, NeighEntry> = HashMap::new();
+    let mut by_mac: HashMap<String, NeighEntry> = HashMap::new();
+
+    for line in output.lines() {
+        let tokens: Vec<&str> = line.split_whitespace().collect();
+        if tokens.len() < 2 {
+            continue;
+        }
+        let ip = tokens[0].trim();
+        if ip.parse::<IpAddr>().is_err() {
+            continue;
+        }
+        let state = tokens.last().copied().unwrap_or("").to_ascii_uppercase();
+        let mut mac: Option<String> = None;
+        for w in tokens.windows(2) {
+            if w[0] == "lladdr" {
+                mac = devices::normalize_mac(w[1]);
+                break;
+            }
+        }
+        let entry = NeighEntry {
+            ip: ip.to_string(),
+            mac: mac.clone(),
+            state,
+        };
+        if let Some(ref m) = mac {
+            // Utamakan entri REACHABLE jika MAC muncul lebih dari sekali
+            let replace = match by_mac.get(m) {
+                None => true,
+                Some(prev) => prev.state != "REACHABLE" && entry.state == "REACHABLE",
+            };
+            if replace {
+                by_mac.insert(m.clone(), entry.clone());
+            }
+        }
+        by_ip.insert(ip.to_string(), entry);
+    }
+
+    (by_ip, by_mac)
+}
+
+/// Evaluasi apakah perangkat benar-benar terhubung di WiFi/LAN berdasarkan hasil ping + tabel ARP (`ip neigh`).
+/// Mengembalikan `Some(optional_updated_ip)` jika terhubung, atau `None` jika tidak merespons.
+fn evaluate_wifi_reachability(
+    device_ip: &str,
+    device_mac: Option<&str>,
+    ping_ok: bool,
+    neigh_by_ip: &HashMap<String, NeighEntry>,
+    neigh_by_mac: &HashMap<String, NeighEntry>,
+) -> Option<Option<String>> {
+    let norm_dev_mac = device_mac.and_then(devices::normalize_mac);
+
+    // 1. Jika MAC perangkat tercatat di tabel ARP dalam status REACHABLE (meski IP DHCP berubah / firewall blokir ping)
+    if let Some(ref mac) = norm_dev_mac {
+        if let Some(ne) = neigh_by_mac.get(mac) {
+            if ne.state == "REACHABLE" {
+                let updated_ip = if ne.ip != device_ip {
+                    Some(ne.ip.clone())
+                } else {
+                    None
+                };
+                return Some(updated_ip);
+            }
+        }
+    }
+
+    // 2. Jika ping ICMP ke IP perangkat sukses: pastikan IP belum dipakai MAC lain
+    if ping_ok {
+        if let Some(ref mac) = norm_dev_mac {
+            if let Some(ne) = neigh_by_ip.get(device_ip) {
+                if let Some(ref arp_mac) = ne.mac {
+                    if arp_mac != mac {
+                        return None;
+                    }
+                }
+            }
+        }
+        return Some(None);
+    }
+
+    // 3. Fallback: IP tercatat REACHABLE di ARP (mis. perangkat tanpa MAC tersimpan yang memblokir ICMP)
+    if let Some(ne) = neigh_by_ip.get(device_ip) {
+        if ne.state == "REACHABLE" {
+            let mac_ok = match (&norm_dev_mac, &ne.mac) {
+                (Some(expected), Some(actual)) => expected == actual,
+                _ => true,
+            };
+            if mac_ok {
+                return Some(None);
+            }
+        }
+    }
+
+    None
+}
+
+async fn ping_host_once(ip: &str) -> bool {
+    let Ok(parsed) = ip.trim().parse::<IpAddr>() else {
+        return false;
+    };
+    if parsed.is_loopback() {
+        return true;
+    }
+
+    let mut cmd = Command::new("ping");
+    if parsed.is_ipv6() {
+        cmd.arg("-6");
+    }
+    cmd.args(["-c", "1", "-W", "1", ip.trim()])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+
+    match tokio::time::timeout(Duration::from_secs(2), cmd.status()).await {
+        Ok(Ok(status)) => status.success(),
+        _ => false,
+    }
+}
+
+async fn read_ip_neigh_table() -> (HashMap<String, NeighEntry>, HashMap<String, NeighEntry>) {
+    let mut cmd = Command::new("ip");
+    cmd.args(["neigh", "show"])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null());
+    match tokio::time::timeout(Duration::from_secs(2), cmd.output()).await {
+        Ok(Ok(out)) if out.status.success() => {
+            let text = String::from_utf8_lossy(&out.stdout);
+            parse_ip_neigh(&text)
+        }
+        _ => (HashMap::new(), HashMap::new()),
+    }
+}
+
+/// Cek koneksi WiFi/LAN aktual untuk semua perangkat terdaftar secara paralel (ping + ARP).
+/// Perangkat yang masih merespons akan diperbarui `last_seen`-nya agar tidak dianggap offline saat idle.
+async fn probe_wifi_devices(state: &AppState, devices_list: &mut [crate::db::models::Device]) {
+    if devices_list.is_empty() {
+        return;
+    }
+
+    // Ping setiap IP unik secara paralel (dibatasi agar ringan)
+    let mut unique_ips: Vec<String> = Vec::new();
+    let mut seen_ips: HashSet<String> = HashSet::new();
+    for d in devices_list.iter() {
+        let ip = d.last_ip.trim();
+        if !ip.is_empty() && seen_ips.insert(ip.to_string()) {
+            unique_ips.push(ip.to_string());
+        }
+    }
+
+    let mut ping_results: HashMap<String, bool> = HashMap::with_capacity(unique_ips.len());
+    let mut join_set = JoinSet::new();
+    for ip in unique_ips {
+        join_set.spawn(async move {
+            let ok = ping_host_once(&ip).await;
+            (ip, ok)
+        });
+    }
+    while let Some(res) = join_set.join_next().await {
+        if let Ok((ip, ok)) = res {
+            ping_results.insert(ip, ok);
+        }
+    }
+
+    // Baca tabel ARP/neighbor setelah ping agar status REACHABLE terbaru ikut tertangkap
+    let (neigh_by_ip, neigh_by_mac) = read_ip_neigh_table().await;
+    let now_iso = Utc::now().to_rfc3339();
+
+    for dev in devices_list.iter_mut() {
+        let ping_ok = ping_results.get(dev.last_ip.trim()).copied().unwrap_or(false);
+        if let Some(updated_ip) = evaluate_wifi_reachability(
+            dev.last_ip.trim(),
+            dev.mac.as_deref(),
+            ping_ok,
+            &neigh_by_ip,
+            &neigh_by_mac,
+        ) {
+            if devices::touch_device_presence(
+                &state.db,
+                dev.id,
+                &now_iso,
+                updated_ip.as_deref(),
+            )
+            .await
+            .is_ok()
+            {
+                dev.last_seen = now_iso.clone();
+                if let Some(ip) = updated_ip {
+                    dev.last_ip = ip;
+                }
+            }
+        }
+    }
+}
+
+#[derive(Default)]
+struct PresenceTracker {
+    states: HashMap<i64, bool>,
+}
+
+impl PresenceTracker {
+    fn seed(&mut self, items: &[(i64, bool)]) {
+        self.states.clear();
+        for &(id, online) in items {
+            self.states.insert(id, online);
+        }
+    }
+
+    /// Kembalikan `true` jika perangkat lama baru saja beralih dari Offline -> Online.
+    fn on_query(&mut self, device_id: i64, is_new: bool, is_currently_online: bool) -> bool {
+        if is_new {
+            self.states.insert(device_id, is_currently_online);
+            return false;
+        }
+        if is_currently_online {
+            let prev = self.states.insert(device_id, true);
+            return prev == Some(false);
+        }
+        self.states.entry(device_id).or_insert(false);
+        false
+    }
+
+    /// Bandingkan snapshot DB terbaru dengan status sebelumnya.
+    /// Mengembalikan `(became_online_ids, became_offline_ids)`.
+    fn reconcile(&mut self, current: &[(i64, bool)]) -> (Vec<i64>, Vec<i64>) {
+        let mut became_online = Vec::new();
+        let mut became_offline = Vec::new();
+        let mut seen = HashSet::with_capacity(current.len());
+
+        for &(id, now_online) in current {
+            seen.insert(id);
+            match self.states.get(&id).copied() {
+                Some(true) if !now_online => {
+                    self.states.insert(id, false);
+                    became_offline.push(id);
+                }
+                Some(false) if now_online => {
+                    self.states.insert(id, true);
+                    became_online.push(id);
+                }
+                None => {
+                    self.states.insert(id, now_online);
+                }
+                _ => {}
+            }
+        }
+
+        self.states.retain(|id, _| seen.contains(id));
+        (became_online, became_offline)
+    }
+}
+
+fn is_device_last_seen_online(last_seen: &str, cutoff: DateTime<Utc>) -> bool {
+    DateTime::parse_from_rfc3339(last_seen)
+        .map(|dt| dt.with_timezone(&Utc) >= cutoff)
+        .unwrap_or(false)
+}
 
 #[derive(Clone, Default)]
 struct IpClientInfo {
@@ -35,13 +307,36 @@ pub fn spawn_collector_and_processor(
         run_collector_loop(collector_state, raw_tx, collector_tg).await;
     });
 
+    let presence = Arc::new(Mutex::new(PresenceTracker::default()));
+
     tokio::spawn(async move {
         if let Ok(cnt) = devices::backfill_vendors_from_oui(&state.db, &oui_db).await {
             if cnt > 0 {
                 tracing::info!(updated = cnt, "Backfill merek/vendor perangkat dari OUI selesai");
             }
         }
-        run_processor_loop(state, raw_rx, tg_tx, oui_db).await;
+
+        // Probe koneksi WiFi aktual dulu lalu seed status awal agar restart tidak menimbulkan spam notifikasi
+        let offline_mins = rules::online_timeout_minutes(&state.db).await;
+        if let Ok(mut all_devs) = devices::list_all_devices(&state.db).await {
+            probe_wifi_devices(&state, &mut all_devs).await;
+            let cutoff = Utc::now() - ChronoDuration::minutes(offline_mins);
+            let initial: Vec<(i64, bool)> = all_devs
+                .iter()
+                .map(|d| (d.id, is_device_last_seen_online(&d.last_seen, cutoff)))
+                .collect();
+            let mut guard = presence.lock().await;
+            guard.seed(&initial);
+        }
+
+        let monitor_state = state.clone();
+        let monitor_tg = tg_tx.clone();
+        let monitor_presence = presence.clone();
+        tokio::spawn(async move {
+            run_presence_monitor_loop(monitor_state, monitor_tg, monitor_presence).await;
+        });
+
+        run_processor_loop(state, raw_rx, tg_tx, oui_db, presence).await;
     });
 }
 
@@ -189,6 +484,7 @@ async fn run_processor_loop(
     mut raw_rx: mpsc::Receiver<RawDnsQuery>,
     tg_tx: mpsc::Sender<AlertWithDevice>,
     oui_db: Arc<oui::OuiDatabase>,
+    presence: Arc<Mutex<PresenceTracker>>,
 ) {
     while let Some(q) = raw_rx.recv().await {
         let oui_match = q.mac.as_deref().and_then(|m| oui_db.lookup(m));
@@ -223,8 +519,18 @@ async fn run_processor_loop(
             continue;
         };
 
+        let offline_mins = rules::online_timeout_minutes(&state.db).await;
+        let cutoff = Utc::now() - ChronoDuration::minutes(offline_mins);
+        let now_online = is_device_last_seen_online(&device.last_seen, cutoff);
+        let became_online = {
+            let mut guard = presence.lock().await;
+            guard.on_query(device.id, is_new, now_online)
+        };
+
         if is_new {
             alerts::emit_new_device_alert(&state, &tg_tx, &device).await;
+        } else if became_online {
+            alerts::emit_device_online_alert(&state, &tg_tx, &device).await;
         }
         alerts::maybe_emit_randomized_mac_alert(&state, &tg_tx, &device).await;
 
@@ -443,5 +749,136 @@ async fn refresh_ip_mac_map(state: &AppState, map: &mut HashMap<String, IpClient
                 }
             }
         }
+    }
+}
+
+async fn run_presence_monitor_loop(
+    state: AppState,
+    tg_tx: mpsc::Sender<AlertWithDevice>,
+    presence: Arc<Mutex<PresenceTracker>>,
+) {
+    loop {
+        tokio::time::sleep(Duration::from_secs(15)).await;
+
+        let offline_mins = rules::online_timeout_minutes(&state.db).await;
+
+        let Ok(mut all_devs) = devices::list_all_devices(&state.db).await else {
+            continue;
+        };
+
+        // Aktif cek perangkat yang masih terhubung di WiFi/LAN (ping + ARP)
+        probe_wifi_devices(&state, &mut all_devs).await;
+
+        let cutoff = Utc::now() - ChronoDuration::minutes(offline_mins);
+        let snapshot: Vec<(i64, bool)> = all_devs
+            .iter()
+            .map(|d| (d.id, is_device_last_seen_online(&d.last_seen, cutoff)))
+            .collect();
+
+        let (online_ids, offline_ids) = {
+            let mut guard = presence.lock().await;
+            guard.reconcile(&snapshot)
+        };
+
+        if online_ids.is_empty() && offline_ids.is_empty() {
+            continue;
+        }
+
+        let dev_map: HashMap<i64, _> = all_devs.into_iter().map(|d| (d.id, d)).collect();
+
+        for id in online_ids {
+            if let Some(dev) = dev_map.get(&id) {
+                alerts::emit_device_online_alert(&state, &tg_tx, dev).await;
+            }
+        }
+
+        for id in offline_ids {
+            if let Some(dev) = dev_map.get(&id) {
+                alerts::emit_device_offline_alert(&state, &tg_tx, dev, offline_mins).await;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_ip_neigh_and_wifi_reachability() {
+        let sample = "\
+192.168.1.2 dev wlp2s0 lladdr 3c:13:5a:44:7f:91 REACHABLE
+192.168.1.5 dev wlp2s0 lladdr b2:4b:62:ee:1f:b9 DELAY
+192.168.1.3 dev wlp2s0 INCOMPLETE
+192.168.1.9 dev wlp2s0 lladdr aa:bb:cc:dd:ee:ff REACHABLE
+";
+        let (by_ip, by_mac) = parse_ip_neigh(sample);
+        assert_eq!(by_ip.get("192.168.1.2").unwrap().state, "REACHABLE");
+        assert_eq!(by_mac.get("b2:4b:62:ee:1f:b9").unwrap().ip, "192.168.1.5");
+
+        // 1. Perangkat merespons ping & MAC cocok -> online
+        assert_eq!(
+            evaluate_wifi_reachability("192.168.1.5", Some("b2:4b:62:ee:1f:b9"), true, &by_ip, &by_mac),
+            Some(None)
+        );
+
+        // 2. Perangkat tidak merespons ping tapi ARP REACHABLE (mis. Windows firewall) -> online
+        assert_eq!(
+            evaluate_wifi_reachability("192.168.1.2", Some("3c:13:5a:44:7f:91"), false, &by_ip, &by_mac),
+            Some(None)
+        );
+
+        // 3. Perangkat pindah IP DHCP tapi MAC masih REACHABLE di IP baru -> online + update IP
+        assert_eq!(
+            evaluate_wifi_reachability("192.168.1.50", Some("aa:bb:cc:dd:ee:ff"), false, &by_ip, &by_mac),
+            Some(Some("192.168.1.9".to_string()))
+        );
+
+        // 4. IP lama sekarang dipakai perangkat dengan MAC berbeda -> BUKAN perangkat ini
+        assert_eq!(
+            evaluate_wifi_reachability("192.168.1.5", Some("11:22:33:44:55:66"), true, &by_ip, &by_mac),
+            None
+        );
+
+        // 5. Tidak merespons ping dan ARP INCOMPLETE -> offline
+        assert_eq!(
+            evaluate_wifi_reachability("192.168.1.3", Some("86:1b:70:5d:be:2b"), false, &by_ip, &by_mac),
+            None
+        );
+    }
+
+    #[test]
+    fn test_presence_tracker_transitions() {
+        let mut tracker = PresenceTracker::default();
+        tracker.seed(&[(1, true), (2, false)]);
+
+        // Perangkat 1 sudah online, query baru tidak boleh trigger ulang
+        assert!(!tracker.on_query(1, false, true));
+
+        // Perangkat 2 sebelumnya offline, query baru harus trigger online sekali
+        assert!(tracker.on_query(2, false, true));
+        assert!(!tracker.on_query(2, false, true));
+
+        // Perangkat 3 benar-benar baru: jangan trigger online ganda (sudah ada new_device)
+        assert!(!tracker.on_query(3, true, true));
+
+        // Reconcile: perangkat 1 jadi offline, perangkat 2 & 3 tetap online
+        let (on, off) = tracker.reconcile(&[(1, false), (2, true), (3, true)]);
+        assert!(on.is_empty());
+        assert_eq!(off, vec![1]);
+
+        // Reconcile lagi tanpa perubahan: tidak boleh trigger ulang
+        let (on2, off2) = tracker.reconcile(&[(1, false), (2, true), (3, true)]);
+        assert!(on2.is_empty());
+        assert!(off2.is_empty());
+
+        // Perangkat 1 kembali online via query
+        assert!(tracker.on_query(1, false, true));
+
+        // Perangkat 3 dihapus dari DB -> hilang dari tracker
+        let (on3, off3) = tracker.reconcile(&[(1, true), (2, true)]);
+        assert!(on3.is_empty());
+        assert!(off3.is_empty());
+        assert!(!tracker.states.contains_key(&3));
     }
 }

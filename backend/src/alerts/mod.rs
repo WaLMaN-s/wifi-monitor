@@ -200,6 +200,62 @@ pub async fn emit_new_device_alert(
     .await;
 }
 
+pub async fn emit_device_online_alert(
+    state: &AppState,
+    tg_tx: &mpsc::Sender<AlertWithDevice>,
+    device: &Device,
+) {
+    if device.is_monitored == 0 || !setting_bool(state, "alert_on_device_online", true).await {
+        return;
+    }
+    let dev_label = devices::display_name(device);
+    let msg = format!(
+        "Perangkat terhubung ke WiFi: {} ({}).",
+        dev_label, device.last_ip
+    );
+    emit_misc_alert(
+        state,
+        tg_tx,
+        Some(device.id),
+        "device_online",
+        "lainnya",
+        &device.last_ip,
+        &msg,
+        1,
+        true,
+    )
+    .await;
+}
+
+pub async fn emit_device_offline_alert(
+    state: &AppState,
+    tg_tx: &mpsc::Sender<AlertWithDevice>,
+    device: &Device,
+    offline_minutes: i64,
+) {
+    if device.is_monitored == 0 || !setting_bool(state, "alert_on_device_offline", true).await {
+        return;
+    }
+    let dev_label = devices::display_name(device);
+    let last_active = format_local_time(&device.last_seen);
+    let msg = format!(
+        "Perangkat terputus dari WiFi: {} ({}) — tidak merespons di jaringan selama {} menit (terakhir terhubung {}).",
+        dev_label, device.last_ip, offline_minutes, last_active
+    );
+    emit_misc_alert(
+        state,
+        tg_tx,
+        Some(device.id),
+        "device_offline",
+        "lainnya",
+        &device.last_ip,
+        &msg,
+        1,
+        true,
+    )
+    .await;
+}
+
 pub async fn maybe_emit_randomized_mac_alert(
     state: &AppState,
     tg_tx: &mpsc::Sender<AlertWithDevice>,
@@ -257,6 +313,29 @@ pub async fn emit_system_alert(
         key,
         message,
         15,
+        true,
+    )
+    .await;
+}
+
+pub async fn emit_server_health_alert(
+    state: &AppState,
+    tg_tx: &mpsc::Sender<AlertWithDevice>,
+    key: &str,
+    message: &str,
+) {
+    if !setting_bool(state, "alert_on_server_health", true).await {
+        return;
+    }
+    emit_misc_alert(
+        state,
+        tg_tx,
+        None,
+        "server_health",
+        "lainnya",
+        key,
+        message,
+        30,
         true,
     )
     .await;

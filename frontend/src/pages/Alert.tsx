@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCheck, CheckCircle2, Filter } from 'lucide-react';
+import { CheckCheck, CheckCircle2, Filter, Trash2 } from 'lucide-react';
 import {
   AlertWithDevice,
   CATEGORY_META,
@@ -10,6 +10,50 @@ import {
   getCategoryMeta,
 } from '../lib/api';
 import { wsClient } from '../lib/ws';
+
+function getAlertTypeBadge(alertType: string, categoryMeta: { label: string; badgeClass: string }) {
+  switch (alertType) {
+    case 'category':
+      return categoryMeta;
+    case 'device_online':
+      return {
+        label: 'Perangkat Online',
+        badgeClass: 'border-[#4ac26b66] bg-[#dafbe1] text-[#116329]',
+      };
+    case 'device_offline':
+      return {
+        label: 'Perangkat Offline',
+        badgeClass: 'border-[#d0d7de] bg-[#eff1f3] text-[#59636e]',
+      };
+    case 'new_device':
+      return {
+        label: 'Perangkat Baru',
+        badgeClass: 'border-[#54aeff66] bg-[#ddf4ff] text-[#0969da]',
+      };
+    case 'server_health':
+      return {
+        label: 'Kesehatan Server',
+        badgeClass: 'border-[#ff818266] bg-[#ffebe9] text-[#cf222e]',
+      };
+    case 'bypass':
+      return {
+        label: 'Bypass DNS',
+        badgeClass: 'border-[#d4a72c66] bg-[#fff8c5] text-[#9a6700]',
+      };
+    case 'randomized_mac':
+      return {
+        label: 'MAC Acak',
+        badgeClass: 'border-[#d4a72c66] bg-[#fff8c5] text-[#9a6700]',
+      };
+    case 'system':
+      return {
+        label: 'Sistem',
+        badgeClass: 'border-[#ff818266] bg-[#ffebe9] text-[#cf222e]',
+      };
+    default:
+      return { label: alertType, badgeClass: categoryMeta.badgeClass };
+  }
+}
 
 export const AlertPage: React.FC<{ onUnreadChange: (cnt: number) => void }> = ({
   onUnreadChange,
@@ -21,6 +65,7 @@ export const AlertPage: React.FC<{ onUnreadChange: (cnt: number) => void }> = ({
   const [category, setCategory] = useState('all');
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -76,6 +121,31 @@ export const AlertPage: React.FC<{ onUnreadChange: (cnt: number) => void }> = ({
     await handleMarkRead(alertId);
   };
 
+  const handleDeleteOne = async (id: number) => {
+    const res = await api.deleteAlert(id);
+    onUnreadChange(res.unread_count);
+    setAlerts((prev) => prev.filter((a) => a.id !== id));
+  };
+
+  const handleClearAlerts = async () => {
+    const hasFilter = deviceId !== 'all' || category !== 'all';
+    const msg = hasFilter
+      ? 'Hapus semua riwayat alert yang cocok dengan filter perangkat/kategori ini?'
+      : 'Hapus seluruh riwayat alert? Tindakan ini tidak dapat dibatalkan.';
+    if (!window.confirm(msg)) return;
+    setDeleting(true);
+    try {
+      const res = await api.clearAlerts({
+        device_id: deviceId === 'all' ? undefined : Number(deviceId),
+        category,
+      });
+      onUnreadChange(res.unread_count);
+      await load();
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d0d7de] pb-3.5">
@@ -86,13 +156,23 @@ export const AlertPage: React.FC<{ onUnreadChange: (cnt: number) => void }> = ({
           </p>
         </div>
 
-        <button
-          onClick={handleMarkAllRead}
-          className="inline-flex items-center gap-1.5 rounded-md border border-[#d0d7de] bg-white px-3 py-1.5 text-xs font-medium text-[#1f2328] hover:bg-[#f6f8fa]"
-        >
-          <CheckCheck className="h-3.5 w-3.5 text-[#59636e]" />
-          Tandai Semua Dibaca
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={handleMarkAllRead}
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#d0d7de] bg-white px-3 py-1.5 text-xs font-medium text-[#1f2328] hover:bg-[#f6f8fa]"
+          >
+            <CheckCheck className="h-3.5 w-3.5 text-[#59636e]" />
+            Tandai Semua Dibaca
+          </button>
+          <button
+            onClick={handleClearAlerts}
+            disabled={deleting || alerts.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#ff818266] bg-[#ffebe9] px-3 py-1.5 text-xs font-medium text-[#cf222e] hover:bg-[#ffd8d3] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            {deleting ? 'Menghapus...' : 'Hapus History'}
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -147,6 +227,7 @@ export const AlertPage: React.FC<{ onUnreadChange: (cnt: number) => void }> = ({
           <div className="divide-y divide-[#d0d7de]">
             {alerts.map((a) => {
               const meta = getCategoryMeta(a.category);
+              const badge = getAlertTypeBadge(a.alert_type, meta);
               return (
                 <div
                   key={a.id}
@@ -160,9 +241,9 @@ export const AlertPage: React.FC<{ onUnreadChange: (cnt: number) => void }> = ({
                         <span className="h-2 w-2 rounded-full bg-[#cf222e]" />
                       )}
                       <span
-                        className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${meta.badgeClass}`}
+                        className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badge.badgeClass}`}
                       >
-                        {a.alert_type === 'category' ? meta.label : a.alert_type}
+                        {badge.label}
                       </span>
                       {a.category_source === 'keyword' && (
                         <span className="rounded-full border border-[#d4a72c66] bg-[#fff8c5] px-1.5 py-0.5 text-[10px] font-semibold text-[#9a6700]">
@@ -210,6 +291,14 @@ export const AlertPage: React.FC<{ onUnreadChange: (cnt: number) => void }> = ({
                         Tandai Dibaca
                       </button>
                     )}
+                    <button
+                      onClick={() => handleDeleteOne(a.id)}
+                      title="Hapus alert ini"
+                      aria-label="Hapus alert ini"
+                      className="inline-flex items-center rounded-md border border-[#d0d7de] bg-white p-1.5 text-[#59636e] hover:border-[#ff818266] hover:bg-[#ffebe9] hover:text-[#cf222e]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
               );

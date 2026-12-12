@@ -274,4 +274,47 @@ mod tests {
         assert_eq!(cnt_a, 0);
         assert_eq!(cnt_b, 1);
     }
+
+    #[tokio::test]
+    async fn test_delete_single_and_bulk_alerts() {
+        let pool = init_db("sqlite::memory:", Path::new("/tmp/wifi_monitor_test_dir"))
+            .await
+            .expect("init memory sqlite");
+
+        let t1 = Utc::now().to_rfc3339();
+        let (dev, _) =
+            devices::upsert_device_from_query(&pool, "192.168.2.70", None, None, None, &t1)
+                .await
+                .unwrap();
+
+        let (a1, _) = alerts::upsert_category_alert(
+            &pool, dev.id, "pornografi", "a.example.com", "blocklist", "m1", &t1, 10,
+        )
+        .await
+        .unwrap();
+        let (a2, _) = alerts::upsert_category_alert(
+            &pool, dev.id, "judi_online", "b.example.com", "blocklist", "m2", &t1, 10,
+        )
+        .await
+        .unwrap();
+        let (_a3, _) = alerts::upsert_category_alert(
+            &pool, dev.id, "judi_online", "c.example.com", "blocklist", "m3", &t1, 10,
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(alerts::unread_count(&pool).await.unwrap(), 3);
+        assert!(alerts::delete_alert(&pool, a1.id).await.unwrap());
+        assert!(!alerts::delete_alert(&pool, a1.id).await.unwrap());
+        assert_eq!(alerts::unread_count(&pool).await.unwrap(), 2);
+
+        // Mark a2 read, then delete read_only => removes only a2
+        assert!(alerts::mark_read(&pool, a2.id).await.unwrap());
+        assert_eq!(alerts::delete_alerts(&pool, Some(dev.id), Some("judi_online"), true).await.unwrap(), 1);
+        assert_eq!(alerts::unread_count(&pool).await.unwrap(), 1);
+
+        // Clear remaining alerts
+        assert_eq!(alerts::delete_alerts(&pool, None, None, false).await.unwrap(), 1);
+        assert_eq!(alerts::unread_count(&pool).await.unwrap(), 0);
+    }
 }

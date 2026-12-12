@@ -583,7 +583,7 @@ export const Aturan: React.FC<{ onSettingsUpdated?: () => void }> = ({
                   Pengaturan Pemantauan, Notifikasi &amp; Telegram
                 </h3>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div>
                     <label className="mb-1 block text-xs font-medium text-[#59636e]">
                       Retensi Data (Hari)
@@ -612,6 +612,24 @@ export const Aturan: React.FC<{ onSettingsUpdated?: () => void }> = ({
                         setSettingsDraft({
                           ...settingsDraft,
                           alert_dedup_minutes: e.target.value,
+                        })
+                      }
+                      className="w-full rounded-md border border-[#d0d7de] bg-[#f6f8fa] px-2.5 py-1.5 text-sm text-[#1f2328] outline-none focus:border-[#0969da] focus:bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-[#59636e]">
+                      Batas Waktu Offline (Menit)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={120}
+                      value={settingsDraft.device_offline_minutes || '2'}
+                      onChange={(e) =>
+                        setSettingsDraft({
+                          ...settingsDraft,
+                          device_offline_minutes: e.target.value,
                         })
                       }
                       className="w-full rounded-md border border-[#d0d7de] bg-[#f6f8fa] px-2.5 py-1.5 text-sm text-[#1f2328] outline-none focus:border-[#0969da] focus:bg-white"
@@ -651,12 +669,24 @@ export const Aturan: React.FC<{ onSettingsUpdated?: () => void }> = ({
                     },
                     { key: 'alert_on_new_device', label: 'Kirim alert jika ada perangkat baru' },
                     {
+                      key: 'alert_on_device_online',
+                      label: 'Kirim notifikasi saat perangkat terhubung ke WiFi',
+                    },
+                    {
+                      key: 'alert_on_device_offline',
+                      label: 'Kirim notifikasi saat perangkat terputus dari WiFi',
+                    },
+                    {
                       key: 'alert_on_randomized_mac',
                       label: 'Peringatan jika perangkat memakai MAC acak',
                     },
                     {
                       key: 'alert_on_bypass',
                       label: 'Deteksi domain DoH / Private Relay (bypass)',
+                    },
+                    {
+                      key: 'alert_on_server_health',
+                      label: 'Peringatan jika RAM/Disk/Suhu tinggi atau layanan server mati',
                     },
                   ].map((item) => (
                     <label key={item.key} className="flex cursor-pointer items-center gap-2">
